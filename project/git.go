@@ -124,6 +124,114 @@ func (g gitProject) Download() error {
 		}
 		return err
 	}
+	if !created {
+		return g.ensureBranch()
+	}
+	return nil
+}
+
+// ensureBranch moves an existing clone to the requested branch, or to the
+// default branch when none is requested. Git only runs on a mismatch.
+func (g gitProject) ensureBranch() error {
+	if onBranch(g.folder, g.Version) {
+		return nil
+	}
+	target := g.Version
+	if target == "" {
+		def, err := remoteDefaultBranch(g.folder)
+		if err != nil {
+			return err
+		}
+		target = def
+	}
+	refspec := "+refs/heads/" + target + ":refs/remotes/origin/" + target
+	if err := gitRun(g.folder, "fetch", "--quiet", "--depth", "1", "origin", refspec); err != nil {
+		// branch: also accepts a tag name.
+		if g.Version == "" || gitRun(g.folder, "fetch", "--quiet", "--depth", "1", "origin", "tag", target) != nil {
+			return err
+		}
+		if err := gitCheckoutDetach(g.folder, "refs/tags/"+target); err != nil {
+			return err
+		}
+		// Packing records the tag's peeled commit, so onBranch can match it.
+		return gitRun(g.folder, "pack-refs", "--all")
+	}
+	// A single-branch clone only tracks the branch it was cloned with.
+	if err := gitRun(g.folder, "remote", "set-branches", "--add", "origin", target); err != nil {
+		return err
+	}
+	if err := gitRun(g.folder, "checkout", "--quiet", "-B", target, "--track", "origin/"+target); err != nil {
+		return err
+	}
+	if g.Version == "" {
+		return gitRun(g.folder, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/"+target)
+	}
+	return nil
+}
+
+// onBranch reports, from .git files alone, whether a clone is on branch, or
+// on the default branch when branch is empty. A -b clone records no
+// origin/HEAD, so it never matches the default until ensureBranch sets one.
+func onBranch(folder, branch string) bool {
+	head := headSHA(folder)
+	current, onRef := strings.CutPrefix(head, "ref: refs/heads/")
+	if branch == "" {
+		def, ok := strings.CutPrefix(readGitFile(folder, "refs/remotes/origin/HEAD"), "ref: refs/remotes/origin/")
+		return onRef && ok && current == def
+	}
+	if onRef {
+		return current == branch
+	}
+	return head != "" && tagCommit(folder, branch) == head
+}
+
+// tagCommit returns the commit a tag points at, read from a loose ref or
+// packed-refs. A loose annotated tag yields its tag object, which never
+// matches a commit and so falls through to ensureBranch.
+func tagCommit(folder, tag string) string {
+	if sha := readGitFile(folder, "refs/tags/"+tag); sha != "" {
+		return sha
+	}
+	ref := "refs/tags/" + tag
+	sha := ""
+	for line := range strings.Lines(readGitFile(folder, "packed-refs")) {
+		line = strings.TrimSpace(line)
+		if peeled, ok := strings.CutPrefix(line, "^"); ok && sha != "" {
+			return peeled
+		}
+		if sha != "" {
+			return sha
+		}
+		if fields := strings.Fields(line); len(fields) == 2 && fields[1] == ref {
+			sha = fields[0]
+		}
+	}
+	return sha
+}
+
+func remoteDefaultBranch(folder string) (string, error) {
+	cmd := exec.Command("git", "ls-remote", "--symref", "origin", "HEAD")
+	cmd.Dir = folder
+	cmd.Env = gitCmdEnv
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("git ls-remote failed: %w", err)
+	}
+	for line := range strings.Lines(string(out)) {
+		if ref, ok := strings.CutPrefix(line, "ref: refs/heads/"); ok {
+			return strings.Fields(ref)[0], nil
+		}
+	}
+	return "", fmt.Errorf("no default branch found for %s", folder)
+}
+
+func gitRun(folder string, args ...string) error {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = folder
+	cmd.Env = gitCmdEnv
+	if bts, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("git %s failed: %w: %s", args[0], err, strings.TrimSpace(string(bts)))
+	}
 	return nil
 }
 
@@ -199,11 +307,15 @@ func (g gitProject) ensurePinned() error {
 // anything else ("ref: ..." or a read error) fails the match and takes
 // the checkout path.
 func headSHA(folder string) string {
-	head, err := os.ReadFile(filepath.Join(folder, ".git", "HEAD"))
+	return readGitFile(folder, "HEAD")
+}
+
+func readGitFile(folder, name string) string {
+	data, err := os.ReadFile(filepath.Join(folder, ".git", name))
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(head))
+	return strings.TrimSpace(string(data))
 }
 
 func branch(folder string) (string, error) {

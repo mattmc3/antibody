@@ -294,14 +294,11 @@ func TestUpdateIgnoresStalePinConfig(t *testing.T) {
 	Expect(t, strings.HasPrefix(newSHA, cloneSHA))
 }
 
-// Characterizes current behavior: an existing clone is never re-cloned or
-// switched, so a changed branch: annotation is ignored.
-func TestDownloadExistingCloneIgnoresBranchChange(t *testing.T) {
+func TestDownloadExistingCloneSwitchesBranch(t *testing.T) {
 	upstream := gittest.New(t)
-	mainSHA := upstream.HEAD()
 	upstream.Branch("v1")
 	upstream.WriteFile("v1.txt", "v1\n")
-	upstream.Commit("v1 work")
+	v1SHA := upstream.Commit("v1 work")
 	upstream.Checkout("main")
 	home := home(t)
 	Expect(t, NoError(newGitT(t, home, upstream.URL()).Download()))
@@ -309,7 +306,68 @@ func TestDownloadExistingCloneIgnoresBranchChange(t *testing.T) {
 	Expect(t, NoError(repo.Download()))
 	cloneSHA, err := commit(repo.Path())
 	Expect(t, NoError(err))
+	Expect(t, strings.HasPrefix(v1SHA, cloneSHA))
+}
+
+func TestDownloadExistingCloneReturnsToDefaultBranch(t *testing.T) {
+	upstream := gittest.New(t)
+	mainSHA := upstream.HEAD()
+	upstream.Branch("v1")
+	upstream.WriteFile("v1.txt", "v1\n")
+	upstream.Commit("v1 work")
+	upstream.Checkout("main")
+	home := home(t)
+	Expect(t, NoError(newGitT(t, home, upstream.URL()+" branch:v1").Download()))
+	repo := newGitT(t, home, upstream.URL())
+	Expect(t, NoError(repo.Download()))
+	cloneSHA, err := commit(repo.Path())
+	Expect(t, NoError(err))
 	Expect(t, strings.HasPrefix(mainSHA, cloneSHA))
+}
+
+func TestUpdateFollowsSwitchedBranch(t *testing.T) {
+	upstream := gittest.New(t)
+	upstream.Branch("v1")
+	upstream.Checkout("main")
+	home := home(t)
+	Expect(t, NoError(newGitT(t, home, upstream.URL()).Download()))
+	repo := newGitT(t, home, upstream.URL()+" branch:v1")
+	Expect(t, NoError(repo.Download()))
+	upstream.Checkout("v1")
+	upstream.WriteFile("v1.txt", "v1\n")
+	newSHA := upstream.Commit("v1 work")
+	upstream.Checkout("main")
+	Expect(t, NoError(Update(home, 1)))
+	cloneSHA, err := commit(repo.Path())
+	Expect(t, NoError(err))
+	Expect(t, strings.HasPrefix(newSHA, cloneSHA))
+}
+
+// A clone already on the requested branch, or on a tag named by branch:,
+// must be recognized from files alone.
+func TestDownloadMatchingBranchNeedsNoGit(t *testing.T) {
+	upstream := gittest.New(t)
+	upstream.Tag("v1.0.0")
+	upstream.Branch("v1")
+	upstream.Checkout("main")
+	cases := map[string][]string{
+		"branch":          {" branch:v1"},
+		"tag as branch":   {" branch:v1.0.0"},
+		"back to default": {" branch:v1", ""},
+		"switch to tag":   {"", " branch:v1.0.0"},
+	}
+	for name, lines := range cases {
+		t.Run(name, func(t *testing.T) {
+			home := home(t)
+			var repo Project
+			for _, line := range lines {
+				repo = newGitT(t, home, upstream.URL()+line)
+				Expect(t, NoError(repo.Download()))
+			}
+			t.Setenv("PATH", "")
+			Expect(t, NoError(repo.Download()))
+		})
+	}
 }
 
 // Characterizes a latent shallow-clone bug: after an upstream history
