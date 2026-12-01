@@ -8,8 +8,8 @@ import "fmt"
 // are laid out on disk.
 type clones map[string]string
 
-// check reports whether a bundle asks for a different pin or branch than an
-// earlier entry of the same repo.
+// check reports whether a bundle asks for a different pin, branch, or tag
+// than an earlier entry of the same repo.
 func (c clones) check(bundle Bundle) error {
 	if isLocalName(bundle.Name) {
 		return nil
@@ -21,6 +21,7 @@ func (c clones) check(bundle Bundle) error {
 	}{
 		{KeyPin, bundle.Pin},
 		{KeyBranch, bundle.Branch},
+		{KeyTag, bundle.Tag},
 	} {
 		seen, ok := c[repo+"\x00"+field.key]
 		c[repo+"\x00"+field.key] = field.value

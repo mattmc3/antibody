@@ -13,6 +13,7 @@ type Bundle struct {
 	Branch           string
 	Path             string
 	Pin              string
+	Tag              string
 	Conditional      string
 	Autoload         string
 	Pre              string
@@ -27,6 +28,7 @@ const (
 	KeyBranch      = "branch"
 	KeyPath        = "path"
 	KeyPin         = "pin"
+	KeyTag         = "tag"
 	KeyConditional = "conditional"
 	KeyAutoload    = "autoload"
 	KeyPre         = "pre"
@@ -217,6 +219,20 @@ func bundleFromParsed(parsed ParsedLine) (Bundle, error) {
 	if value, ok := parsed.Annotations[KeyPin]; ok {
 		bundle.Pin = value
 	}
+	if value, ok := parsed.Annotations[KeyTag]; ok {
+		if err := ValidateTag(parsed.Name, value); err != nil {
+			return Bundle{}, err
+		}
+		bundle.Tag = value
+	}
+	// tag: picks the commit itself, so pin: or branch: alongside it conflicts.
+	if bundle.Tag != "" {
+		for _, other := range [][2]string{{KeyPin, bundle.Pin}, {KeyBranch, bundle.Branch}} {
+			if other[1] != "" {
+				return Bundle{}, fmt.Errorf("tag: cannot be combined with %s: for %q", other[0], parsed.Name)
+			}
+		}
+	}
 	if value, ok := parsed.Annotations[KeyConditional]; ok {
 		bundle.Conditional = value
 	}
@@ -238,7 +254,7 @@ func bundleFromParsed(parsed ParsedLine) (Bundle, error) {
 
 	for key, value := range parsed.Annotations {
 		switch key {
-		case KeyKind, KeyBranch, KeyPath, KeyPin, KeyConditional, KeyAutoload, KeyPre, KeyPost, KeyFpathRule:
+		case KeyKind, KeyBranch, KeyPath, KeyPin, KeyTag, KeyConditional, KeyAutoload, KeyPre, KeyPost, KeyFpathRule:
 			continue
 		default:
 			if extras == nil {
@@ -270,6 +286,11 @@ func validateAnnotations(name string, annotations map[string]string) error {
 	}
 	if value, ok := annotations[KeyPin]; ok {
 		if err := ValidatePin(name, value); err != nil {
+			return err
+		}
+	}
+	if value, ok := annotations[KeyTag]; ok {
+		if err := ValidateTag(name, value); err != nil {
 			return err
 		}
 	}

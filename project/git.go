@@ -20,6 +20,7 @@ type gitProject struct {
 	URL     string
 	Version string
 	Pin     string
+	Tag     string
 	folder  string
 	inner   string
 }
@@ -40,7 +41,7 @@ func NewClonedGit(home, folderName string) Project {
 	}
 }
 
-func newGit(cwd, repo, version, inner, pin string) (Project, error) {
+func newGit(cwd, repo, version, inner, pin, tag string) (Project, error) {
 	cfg := config.Get()
 	var repoURL string
 	if cfg.GitProtocol() == "ssh" {
@@ -80,6 +81,7 @@ func newGit(cwd, repo, version, inner, pin string) (Project, error) {
 		Version: version,
 		URL:     repoURL,
 		Pin:     pin,
+		Tag:     tag,
 		folder:  folder,
 		inner:   inner,
 	}, nil
@@ -102,7 +104,14 @@ func (g gitProject) Download() error {
 			"--recursive",
 			"--depth", "1",
 		}
-		if g.Version != "" {
+		switch {
+		case g.Tag != "":
+			name, err := resolveTag(g.URL, g.Tag)
+			if err != nil {
+				return err
+			}
+			args = append(args, "-b", name)
+		case g.Version != "":
 			args = append(args, "-b", g.Version)
 		}
 		args = append(args, g.URL, g.folder)
@@ -120,6 +129,12 @@ func (g gitProject) Download() error {
 		}
 		return err
 	}
+	if g.Tag != "" {
+		if created {
+			return g.writeTagSpec()
+		}
+		return g.ensureTag()
+	}
 	if !created {
 		return g.ensureBranch()
 	}
@@ -130,8 +145,13 @@ func (g gitProject) Download() error {
 // default branch when none is requested. Git only runs on a mismatch.
 func (g gitProject) ensureBranch() error {
 	if onBranch(g.folder, g.Version) {
+		// Only a branch: naming a tag matches while detached.
+		if g.Version != "" && isDetached(g.folder) {
+			g.clearTagSpec()
+		}
 		return nil
 	}
+	g.clearTagSpec()
 	target := g.Version
 	if def, ok := strings.CutPrefix(readGitFile(g.folder, "refs/remotes/origin/HEAD"), "ref: refs/remotes/origin/"); target == "" && ok {
 		target = def
@@ -285,6 +305,7 @@ func gitCheckoutDetach(folder, sha string) error {
 }
 
 func (g gitProject) ensurePinned() error {
+	g.clearTagSpec()
 	if headSHA(g.folder) == g.Pin {
 		return nil
 	}

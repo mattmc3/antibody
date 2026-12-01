@@ -34,7 +34,7 @@ func NewFromParsed(home string, parsed bundleparse.Bundle) (Project, error) {
 	if IsLocal(parsed.Name) {
 		return NewLocal(parsed.Name)
 	}
-	return newGit(home, parsed.Name, parsed.Branch, parsed.Path, parsed.Pin)
+	return newGit(home, parsed.Name, parsed.Branch, parsed.Path, parsed.Pin, parsed.Tag)
 }
 
 // CloneRoot returns the top-level clone directory for the given bundle line.
@@ -72,8 +72,16 @@ func Update(home string, parallelism int) error {
 	var g errgroup.Group
 	g.SetLimit(parallelism)
 	for _, folder := range folders {
-		if isDetached(filepath.Join(home, folder)) {
-			log.Println("skipping detached repo:", escapedPathToURL(folder))
+		folderPath := filepath.Join(home, folder)
+		if isDetached(folderPath) {
+			spec := tagSpec(folderPath)
+			if !bundleparse.IsTagRange(spec) {
+				log.Println("skipping detached repo:", escapedPathToURL(folder))
+				continue
+			}
+			g.Go(func() error {
+				return gitProject{folder: folderPath, URL: escapedPathToURL(folder), Tag: spec}.updateTag()
+			})
 			continue
 		}
 		g.Go(func() error {
