@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 
@@ -77,9 +76,6 @@ func newGit(cwd, repo, version, inner, pin string) (Project, error) {
 		return nil, fmt.Errorf("invalid bundle URL %q: %w", repo, err)
 	}
 	folder := filepath.Join(cwd, escapedPathFromURL(u))
-	if pin != "" {
-		folder = folder + "-SLASH-tree-SLASH-" + shortSHA(pin)
-	}
 	return gitProject{
 		Version: version,
 		URL:     repoURL,
@@ -137,6 +133,9 @@ func (g gitProject) ensureBranch() error {
 		return nil
 	}
 	target := g.Version
+	if def, ok := strings.CutPrefix(readGitFile(g.folder, "refs/remotes/origin/HEAD"), "ref: refs/remotes/origin/"); target == "" && ok {
+		target = def
+	}
 	if target == "" {
 		def, err := remoteDefaultBranch(g.folder)
 		if err != nil {
@@ -334,22 +333,11 @@ func escapedPathFromURL(u *url.URL) string {
 	return result
 }
 
-// shortSHA returns the folder-name form of a pin. Only the clone folder
-// uses it; validation and HEAD comparison always use the full SHA.
-func shortSHA(sha string) string {
-	if len(sha) > 7 {
-		return sha[:7]
-	}
-	return sha
-}
-
-// nolint: gochecknoglobals
-var pinnedFolderPattern = regexp.MustCompile(`-SLASH-tree-SLASH-[0-9a-f]{7,40}$`)
-
-// isPinnedFolder reports whether a clone folder name is a pinned clone.
-// The pin SHA is part of the folder name, so no git state is consulted.
-func isPinnedFolder(folder string) bool {
-	return pinnedFolderPattern.MatchString(folder)
+// isDetached reports whether a clone's HEAD is a bare commit, as for a pin
+// or a branch: naming a tag. Read from .git/HEAD, so no git is spawned.
+func isDetached(folder string) bool {
+	head := headSHA(folder)
+	return head != "" && !strings.HasPrefix(head, "ref: ")
 }
 
 func escapedPathToURL(path string) string {
@@ -362,15 +350,6 @@ func escapedPathToURL(path string) string {
 
 func EscapedPathToURL(path string) string {
 	return escapedPathToURL(path)
-}
-
-// nolint: gochecknoglobals
-var pinnedURLSuffix = regexp.MustCompile(`/tree/[0-9a-f]{7,40}$`)
-
-// TrimPinSuffix removes the /tree/<sha> suffix a pinned clone's
-// unescaped folder name carries, leaving the plain repo URL.
-func TrimPinSuffix(url string) string {
-	return pinnedURLSuffix.ReplaceAllString(url, "")
 }
 
 func (g gitProject) Path() string {

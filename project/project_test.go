@@ -94,7 +94,7 @@ func TestCloneRootQuotedPin(t *testing.T) {
 	sha := strings.Repeat("a", 40)
 	root, err := CloneRoot(home, `ohmyzsh/ohmyzsh pin:"`+sha+`"`)
 	Expect(t, NoError(err))
-	Expect(t, Equals(filepath.Join(home, "https-COLON--SLASH--SLASH-github.com-SLASH-ohmyzsh-SLASH-ohmyzsh-SLASH-tree-SLASH-"+sha[:7]), root))
+	Expect(t, Equals(filepath.Join(home, "https-COLON--SLASH--SLASH-github.com-SLASH-ohmyzsh-SLASH-ohmyzsh"), root))
 }
 
 // NewLocal must take the name as-is; it used to split on spaces and
@@ -119,5 +119,5 @@ func TestCloneRootPinnedRepo(t *testing.T) {
 	sha := strings.Repeat("a", 40)
 	root, err := CloneRoot(home, "ohmyzsh/ohmyzsh pin:"+sha)
 	Expect(t, NoError(err))
-	Expect(t, Equals(filepath.Join(home, "https-COLON--SLASH--SLASH-github.com-SLASH-ohmyzsh-SLASH-ohmyzsh-SLASH-tree-SLASH-"+sha[:7]), root))
+	Expect(t, Equals(filepath.Join(home, "https-COLON--SLASH--SLASH-github.com-SLASH-ohmyzsh-SLASH-ohmyzsh"), root))
 }

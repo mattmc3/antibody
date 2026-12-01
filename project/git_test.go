@@ -121,9 +121,7 @@ func TestDownloadPinnedRepo(t *testing.T) {
 	sha := upstream.HEAD()
 	home := home(t)
 	repo := newGitT(t, home, fmt.Sprintf("%s pin:%s", upstream.URL(), sha))
-	Expect(t, Contains(repo.Path(), "-SLASH-tree-SLASH-"+sha[:7]))
-	Expect(t, Not(Contains(repo.Path(), sha[7:])))
-	Expect(t, Not(Contains(repo.Path(), "/tree/")))
+	Expect(t, Equals(newGitT(t, home, upstream.URL()).Path(), repo.Path()))
 	if err := repo.Download(); err != nil {
 		t.Fatalf("repo.Download failed: %#v", err)
 	}
@@ -267,17 +265,50 @@ func TestDownloadAdvancePin(t *testing.T) {
 	newPin := newGitT(t, home, fmt.Sprintf("%s pin:%s", upstream.URL(), newSHA))
 	Expect(t, NoError(newPin.Download()))
 
-	Expect(t, oldPin.Path() != newPin.Path(), "pins should clone to distinct dirs: %s", oldPin.Path())
-	for repo, sha := range map[Project]string{oldPin: oldSHA, newPin: newSHA} {
-		cloneSHA, err := commit(repo.Path())
-		Expect(t, NoError(err))
-		Expect(t, strings.HasPrefix(sha, cloneSHA))
-	}
+	Expect(t, Equals(oldPin.Path(), newPin.Path()))
+	cloneSHA, err := commit(newPin.Path())
+	Expect(t, NoError(err))
+	Expect(t, strings.HasPrefix(newSHA, cloneSHA))
 	Expect(t, NoError(Update(home, 1)))
 }
 
+func TestDownloadPinsExistingClone(t *testing.T) {
+	upstream := gittest.New(t)
+	upstream.Config("uploadpack.allowAnySHA1InWant", "true")
+	oldSHA := upstream.HEAD()
+	upstream.WriteFile("new.txt", "new\n")
+	upstream.Commit("second")
+	home := home(t)
+	Expect(t, NoError(newGitT(t, home, upstream.URL()).Download()))
+	repo := newGitT(t, home, fmt.Sprintf("%s pin:%s", upstream.URL(), oldSHA))
+	Expect(t, NoError(repo.Download()))
+	Expect(t, Equals(oldSHA, headSHA(repo.Path())))
+	upstream.WriteFile("newer.txt", "newer\n")
+	upstream.Commit("third")
+	Expect(t, NoError(Update(home, 1)))
+	Expect(t, Equals(oldSHA, headSHA(repo.Path())))
+}
+
+func TestDownloadUnpinReturnsToDefaultBranch(t *testing.T) {
+	upstream := gittest.New(t)
+	upstream.Config("uploadpack.allowAnySHA1InWant", "true")
+	oldSHA := upstream.HEAD()
+	upstream.WriteFile("new.txt", "new\n")
+	upstream.Commit("second")
+	home := home(t)
+	Expect(t, NoError(newGitT(t, home, fmt.Sprintf("%s pin:%s", upstream.URL(), oldSHA)).Download()))
+	repo := newGitT(t, home, upstream.URL())
+	Expect(t, NoError(repo.Download()))
+	upstream.WriteFile("newer.txt", "newer\n")
+	newestSHA := upstream.Commit("third")
+	Expect(t, NoError(Update(home, 1)))
+	cloneSHA, err := commit(repo.Path())
+	Expect(t, NoError(err))
+	Expect(t, strings.HasPrefix(newestSHA, cloneSHA))
+}
+
 // A leftover antibody.pin config from older versions must not block
-// updates; pin state lives in the folder name now.
+// updates.
 func TestUpdateIgnoresStalePinConfig(t *testing.T) {
 	upstream := gittest.New(t)
 	home := home(t)
@@ -410,10 +441,9 @@ func TestDownloadPinnedRepoInvalidPinCleansUp(t *testing.T) {
 func TestDownloadExistingCloneNeedsNoGit(t *testing.T) {
 	upstream := gittest.New(t)
 	sha := upstream.HEAD()
-	home := home(t)
-	pinned := newGitT(t, home, fmt.Sprintf("%s pin:%s", upstream.URL(), sha))
+	pinned := newGitT(t, home(t), fmt.Sprintf("%s pin:%s", upstream.URL(), sha))
 	Expect(t, NoError(pinned.Download()))
-	plain := newGitT(t, home, upstream.URL())
+	plain := newGitT(t, home(t), upstream.URL())
 	Expect(t, NoError(plain.Download()))
 
 	t.Setenv("PATH", "")

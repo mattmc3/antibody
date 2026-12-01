@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 
 	"github.com/mattmc3/antibody/bundleparse"
 	"golang.org/x/sync/errgroup"
@@ -71,8 +72,8 @@ func Update(home string, parallelism int) error {
 	var g errgroup.Group
 	g.SetLimit(parallelism)
 	for _, folder := range folders {
-		if isPinnedFolder(folder) {
-			log.Println("skipping pinned repo:", escapedPathToURL(folder))
+		if isDetached(filepath.Join(home, folder)) {
+			log.Println("skipping detached repo:", escapedPathToURL(folder))
 			continue
 		}
 		g.Go(func() error {

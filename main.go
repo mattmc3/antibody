@@ -172,23 +172,10 @@ func purge(bundle string) {
 	fmt.Printf("Removing %s...\n", bundle)
 	root, err := project.CloneRoot(home, bundle)
 	fatalIfError(err, "failed to purge")
-	candidates := []string{root}
-
-	pinnedGlob := root + "-SLASH-*"
-	if matches, err := filepath.Glob(pinnedGlob); err == nil {
-		candidates = append(candidates, matches...)
-	}
-
-	removed := false
-	for _, path := range candidates {
-		if _, err := os.Stat(path); err == nil {
-			fatalIfError(os.RemoveAll(path), "failed to purge")
-			removed = true
-		}
-	}
-	if !removed {
+	if _, err := os.Stat(root); err != nil {
 		fatalf("%s does not exist on expected location: %s", bundle, root)
 	}
+	fatalIfError(os.RemoveAll(root), "failed to purge")
 	fmt.Println("removed!")
 }
 
@@ -221,26 +208,10 @@ func path(bundle string) {
 	home := findHome()
 	root, err := project.CloneRoot(home, bundle)
 	fatalIfError(err, "failed to find path")
-	paths := []string{root}
-	pinnedGlob := root + "-SLASH-*"
-	if matches, err := filepath.Glob(pinnedGlob); err == nil {
-		paths = append(paths, matches...)
-	}
-
-	existing := []string{}
-	for _, path := range paths {
-		if _, err := os.Stat(path); err == nil {
-			existing = append(existing, path)
-		}
-	}
-
-	if len(existing) == 0 {
+	if _, err := os.Stat(root); err != nil {
 		fatalf("%s does not exist in cloned paths", bundle)
 	}
-
-	for _, path := range existing {
-		fmt.Println(path)
-	}
+	fmt.Println(root)
 }
 
 func completions(forShell string, fpath bool) {

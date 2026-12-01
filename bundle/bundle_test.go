@@ -454,8 +454,7 @@ func TestNewFromParsedRejectsEmptyName(t *testing.T) {
 	Expect(t, b == nil)
 }
 
-// A pinned clone folder carries a /tree/<sha> suffix; the sha must not
-// leak into the init file name the zsh kind gives priority to.
+// Pinning must not change which init file the zsh kind gives priority to.
 func TestPinnedZshBundleInitFilePriority(t *testing.T) {
 	upstream := gittest.New(t)
 	name := filepath.Base(upstream.Dir)
