@@ -23,8 +23,19 @@ type Repo struct {
 // finishes.
 func New(t testing.TB) *Repo {
 	t.Helper()
+	return newRepo(t)
+}
+
+// NewSHA256 is New for a repository using SHA-256 object IDs.
+func NewSHA256(t testing.TB) *Repo {
+	t.Helper()
+	return newRepo(t, "--object-format=sha256")
+}
+
+func newRepo(t testing.TB, initArgs ...string) *Repo {
+	t.Helper()
 	r := &Repo{t: t, Dir: t.TempDir()}
-	r.git("init", "-b", "main")
+	r.git(append([]string{"init", "-b", "main"}, initArgs...)...)
 	r.git("config", "user.name", "Test User")
 	r.git("config", "user.email", "test@example.com")
 	r.git("config", "commit.gpgsign", "false")

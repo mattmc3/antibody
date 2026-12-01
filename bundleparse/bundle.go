@@ -300,16 +300,23 @@ func validateAnnotations(name string, annotations map[string]string) error {
 	return nil
 }
 
-var pinSHAPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
+// nolint: gochecknoglobals
+var (
+	pinHexPattern = regexp.MustCompile(`^[0-9a-f]+$`)
+	pinSHAPattern = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
+)
 
-// ValidatePin requires full 40-character commit SHAs for repo bundles.
-// Local bundles ignore pins.
+// ValidatePin accepts lowercase hex commit SHAs from 7 characters up to a
+// full SHA-256 ID. Local bundles ignore pins.
 func ValidatePin(name, pin string) error {
 	if pin == "" || isLocalName(name) {
 		return nil
 	}
+	if !pinHexPattern.MatchString(pin) {
+		return fmt.Errorf("'pin:%s' is not a commit SHA; for a tag, use 'tag:%s'", pin, pin)
+	}
 	if !pinSHAPattern.MatchString(pin) {
-		return fmt.Errorf("pin requires a full 40-character commit SHA, got %q", pin)
+		return fmt.Errorf("pin requires a commit SHA of 7 to 64 hex characters, got %q", pin)
 	}
 	return nil
 }

@@ -306,18 +306,30 @@ func gitCheckoutDetach(folder, sha string) error {
 
 func (g gitProject) ensurePinned() error {
 	g.clearTagSpec()
-	if headSHA(g.folder) == g.Pin {
+	// A pin may be abbreviated, so it matches as a prefix of the full SHA.
+	// Pins are hex, so a "ref: ..." HEAD never matches.
+	if strings.HasPrefix(headSHA(g.folder), g.Pin) {
 		return nil
 	}
-	if err := gitCheckoutDetach(g.folder, g.Pin); err != nil {
-		// Try fetching the commit if it's not present locally.
-		cmd := exec.Command("git", "fetch", "--depth", "1", "origin", g.Pin)
-		cmd.Dir = g.folder
-		cmd.Env = gitCmdEnv
-		if bts, ferr := cmd.CombinedOutput(); ferr != nil {
-			return fmt.Errorf("git fetch failed: %w: %s", ferr, strings.TrimSpace(string(bts)))
+	if gitCheckoutDetach(g.folder, g.Pin) == nil {
+		return nil
+	}
+	args := []string{"fetch", "--quiet", "--depth", "1", "origin", g.Pin}
+	if len(g.Pin) != 40 && len(g.Pin) != 64 {
+		// A remote only answers full IDs, so an abbreviation resolves
+		// against fetched history: commits only, no file contents.
+		args = []string{"fetch", "--quiet", "--filter=tree:0"}
+		if _, err := os.Stat(filepath.Join(g.folder, ".git", "shallow")); err == nil {
+			args = append(args, "--unshallow")
 		}
-		return gitCheckoutDetach(g.folder, g.Pin)
+		args = append(args, "origin")
+	}
+	err := gitRun(g.folder, args...)
+	if err == nil {
+		err = gitCheckoutDetach(g.folder, g.Pin)
+	}
+	if err != nil {
+		return fmt.Errorf("pin commit '%s' not found for %s: %w", g.Pin, g.URL, err)
 	}
 	return nil
 }

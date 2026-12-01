@@ -470,11 +470,11 @@ func TestPinnedZshBundleInitFilePriority(t *testing.T) {
 	Expect(t, Not(Contains(result, "zzz.plugin.zsh")))
 }
 
-func TestPinRequiresFullSHA(t *testing.T) {
+func TestPinRejectsTooShortSHA(t *testing.T) {
 	home := home(t)
 	_, err := New(home, "owner/repo pin:abc123")
 	Expect(t, AnError(err))
-	Expect(t, Contains(err.Error(), "40-character"))
+	Expect(t, Contains(err.Error(), "7 to 64 hex characters"))
 }
 
 func home(t *testing.T) string {
