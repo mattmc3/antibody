@@ -121,3 +121,20 @@ func TestCloneRootPinnedRepo(t *testing.T) {
 	Expect(t, NoError(err))
 	Expect(t, Equals(filepath.Join(home, "https-COLON--SLASH--SLASH-github.com-SLASH-ohmyzsh-SLASH-ohmyzsh"), root))
 }
+
+// Every failed bundle is reported, each naming its repo, not just the first.
+func TestUpdateReportsEveryFailure(t *testing.T) {
+	home := home(t)
+	var urls []string
+	for range 2 {
+		up := gittest.New(t)
+		Expect(t, NoError(newGitT(t, home, up.URL()).Download()))
+		Expect(t, NoError(os.RemoveAll(up.Dir)))
+		urls = append(urls, up.URL())
+	}
+	err := Update(home, 2)
+	Expect(t, AnError(err))
+	for _, url := range urls {
+		Expect(t, Contains(err.Error(), url), url)
+	}
+}

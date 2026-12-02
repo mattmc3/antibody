@@ -1,10 +1,14 @@
 package project
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
 
 	"github.com/mattmc3/antibody/bundleparse"
 	"golang.org/x/sync/errgroup"
@@ -69,24 +73,39 @@ func Update(home string, parallelism int) error {
 	if err != nil {
 		return err
 	}
-	var g errgroup.Group
+	var (
+		g      errgroup.Group
+		mu     sync.Mutex
+		failed []error
+	)
+	// Workers never return an error to the group, so one failure does not
+	// hide the rest; each is kept with its repo URL.
+	run := func(url string, update func() error) {
+		g.Go(func() error {
+			if err := update(); err != nil {
+				mu.Lock()
+				failed = append(failed, fmt.Errorf("%s: %w", url, err))
+				mu.Unlock()
+			}
+			return nil
+		})
+	}
 	g.SetLimit(parallelism)
 	for _, folder := range folders {
 		folderPath := filepath.Join(home, folder)
+		url := escapedPathToURL(folder)
 		if isDetached(folderPath) {
 			spec := tagSpec(folderPath)
 			if !bundleparse.IsTagRange(spec) {
-				log.Println("skipping detached repo:", escapedPathToURL(folder))
+				log.Println("skipping detached repo:", url)
 				continue
 			}
-			g.Go(func() error {
-				return gitProject{folder: folderPath, URL: escapedPathToURL(folder), Tag: spec}.updateTag()
-			})
+			run(url, gitProject{folder: folderPath, URL: url, Tag: spec}.updateTag)
 			continue
 		}
-		g.Go(func() error {
-			return NewClonedGit(home, folder).Update()
-		})
+		run(url, NewClonedGit(home, folder).Update)
 	}
-	return g.Wait()
+	_ = g.Wait()
+	slices.SortFunc(failed, func(a, b error) int { return strings.Compare(a.Error(), b.Error()) })
+	return errors.Join(failed...)
 }
