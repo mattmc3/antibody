@@ -165,6 +165,7 @@ func (g gitProject) ensureBranch() error {
 		return err
 	}
 	g.clearTagSpec()
+	g.clearPin()
 	target := g.Version
 	if def, ok := strings.CutPrefix(readGitFile(g.folder, "refs/remotes/origin/HEAD"), "ref: refs/remotes/origin/"); target == "" && ok {
 		target = def
@@ -342,7 +343,7 @@ func (g gitProject) ensurePinned() error {
 		return err
 	}
 	if gitCheckoutDetach(g.folder, g.Pin) == nil {
-		return nil
+		return g.recordPin()
 	}
 	args := []string{"fetch", "--quiet", "--depth", "1", "origin", g.Pin}
 	if len(g.Pin) != 40 && len(g.Pin) != 64 {
@@ -361,7 +362,19 @@ func (g gitProject) ensurePinned() error {
 	if err != nil {
 		return fmt.Errorf("pin commit '%s' not found for %s: %w", g.Pin, g.URL, err)
 	}
-	return nil
+	return g.recordPin()
+}
+
+// recordPin notes the pin in the clone's git config for list --long. It
+// only runs after a checkout, so a matching clone still reads nothing.
+func (g gitProject) recordPin() error {
+	return gitRun(g.folder, "config", "antibody.pin", g.Pin)
+}
+
+func (g gitProject) clearPin() {
+	if gitConfigValue(g.folder, "antibody", "pin") != "" {
+		_ = gitRun(g.folder, "config", "--unset-all", "antibody.pin")
+	}
 }
 
 // headSHA reads .git/HEAD directly so a correctly pinned clone can be

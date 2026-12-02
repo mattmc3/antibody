@@ -89,6 +89,7 @@ func (g gitProject) checkoutTag(name string) error {
 	if err := gitCheckoutDetach(g.folder, "refs/tags/"+name); err != nil {
 		return err
 	}
+	g.clearPin()
 	return g.writeTagSpec()
 }
 

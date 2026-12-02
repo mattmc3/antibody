@@ -415,3 +415,18 @@ func TestCLIUpdateDryRun(t *testing.T) {
 		Expect(t, Contains(res.stderr, "would update: "+upstream.URL()), flag)
 	}
 }
+
+func TestCLIListLong(t *testing.T) {
+	upstream := pluginFixture(t)
+	home := t.TempDir()
+	res := runCLI(t, home, "", "bundle", upstream.URL())
+	Expect(t, Equals(0, res.exitCode), res.stderr)
+
+	for _, flag := range []string{"-l", "--long"} {
+		res = runCLI(t, home, "", "list", flag)
+		Expect(t, Equals(0, res.exitCode), res.stderr)
+		for _, want := range []string{"Repo:   ", "Path:   ", "URL:    " + upstream.URL(), "SHA:    " + upstream.HEAD()} {
+			Expect(t, Contains(res.stdout, want), "%s missing %q in %s", flag, want, res.stdout)
+		}
+	}
+}

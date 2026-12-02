@@ -10,6 +10,7 @@ const (
 	urlUsage         = "show bundle URLs only"
 	fpathUsage       = "write the script to the completions dir and print the file path"
 	dryRunUsage      = "show what would be updated without changing anything"
+	longUsage        = "show repo, path, URL, SHA, and any pin or tag"
 )
 
 const parallelismHelp = "  -p, --parallelism=N  " + parallelismUsage + "\n"
@@ -20,6 +21,7 @@ lists all currently installed bundles
 
 Flags:
   -d, --dirs  ` + dirsUsage + `
+  -l, --long  ` + longUsage + `
   -u, --url   ` + urlUsage + `
 `
 

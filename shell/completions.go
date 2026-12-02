@@ -62,6 +62,7 @@ function _antibody {
 			_arguments \
 				"$help_flag[@]" \
 				'(-d --dirs)'{-d,--dirs}'[show bundle directory paths]' \
+				'(-l --long)'{-l,--long}'[show repo, path, URL, SHA, and any pin or tag]' \
 				'(-u --url)'{-u,--url}'[show bundle URLs only]' && ret=0
 			;;
 		(completions)

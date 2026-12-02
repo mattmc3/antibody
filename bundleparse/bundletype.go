@@ -27,7 +27,7 @@ func classifyBundle(name string) bundleType {
 		return typeLocal
 	case strings.Contains(name, "://"):
 		return typeURL
-	case isSSHURL(name):
+	case IsSSHURL(name):
 		return typeSSH
 	case strings.ContainsAny(name, ":@ \t"):
 		return typeInvalid
@@ -39,8 +39,8 @@ func classifyBundle(name string) bundleType {
 	return typeWord
 }
 
-// isSSHURL matches user@host:path/more.
-func isSSHURL(name string) bool {
+// IsSSHURL matches user@host:path/more.
+func IsSSHURL(name string) bool {
 	at := strings.Index(name, "@")
 	if at < 0 {
 		return false

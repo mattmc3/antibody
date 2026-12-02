@@ -30,6 +30,7 @@ type cliOptions struct {
 	urls        bool
 	fpath       bool
 	dryRun      bool
+	long        bool
 }
 
 // nolint: gochecknoglobals
@@ -83,7 +84,13 @@ func main() {
 		fs.Alias("d", "dirs")
 		fs.BoolVar(&opts.urls, "url", false, urlUsage)
 		fs.Alias("u", "url")
+		fs.BoolVar(&opts.long, "long", false, longUsage)
+		fs.Alias("l", "long")
 		fs.parse(args)
+		if opts.long {
+			listLong()
+			return
+		}
 		list(opts.dirs, opts.urls)
 	case "path":
 		path(requiredArg(newFlagSet("path").parse(args), "bundle"))
@@ -228,6 +235,29 @@ func list(dirs, urls bool) {
 			}
 		}
 		fatalIfError(w.Flush(), "failed to flush")
+	}
+}
+
+// listLong prints each clone in antidote's list --long layout.
+func listLong() {
+	infos, err := project.Describe(findHome())
+	fatalIfError(err, "failed to list bundles")
+	for _, info := range infos {
+		fmt.Printf("Repo:   %s\nPath:   %s\nURL:    %s\nSHA:    %s\n", info.Repo, info.Path, info.URL, info.SHA)
+		if info.Pin != "" {
+			fmt.Printf("Pinned: %s\n", info.Pin)
+		}
+		switch {
+		case bundleparse.IsTagRange(info.Tag):
+			ref := info.TagRef
+			if ref == "" {
+				ref = "untagged"
+			}
+			fmt.Printf("Tag:    %s (%s)\n", info.Tag, ref)
+		case info.Tag != "":
+			fmt.Printf("Tag:    %s\n", info.Tag)
+		}
+		fmt.Println()
 	}
 }
 
