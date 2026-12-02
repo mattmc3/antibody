@@ -153,19 +153,19 @@ func TestParseBundles_UsingDirectiveAppliesToMultipleBareBundles(t *testing.T) {
 }
 
 func TestParseBundleLine_DefaultsKindToZsh(t *testing.T) {
-	bundle, err := ParseBundleLine(`foo`)
+	bundle, err := ParseBundleLine(`foo/bar`)
 	Expect(t, NoError(err))
 	Expect(t, Equals(KindZsh, bundle.Kind))
 }
 
 func TestParseBundleLine_InvalidAnnotation(t *testing.T) {
-	bundle, err := ParseBundleLine(`foo kind:zsh unknown:yes`)
+	bundle, err := ParseBundleLine(`foo/bar kind:zsh unknown:yes`)
 	Expect(t, NoError(err))
 	Expect(t, Equals("yes", bundle.ExtraAnnotations["unknown"]))
 }
 
 func TestParseBundleLine_InvalidKind(t *testing.T) {
-	_, err := ParseBundleLine(`foo kind:invalid`)
+	_, err := ParseBundleLine(`foo/bar kind:invalid`)
 	Expect(t, AnError(err), "invalid kind should error")
 }
 
@@ -173,7 +173,7 @@ func TestParseBundleLine_AllowedKindValues(t *testing.T) {
 	kinds := []string{KindZsh, KindPath, KindFpath, KindDefer, KindClone, KindAutoload}
 	for _, kind := range kinds {
 		t.Run(kind, func(t *testing.T) {
-			bundle, err := ParseBundleLine(`foo kind:` + kind)
+			bundle, err := ParseBundleLine(`foo/bar kind:` + kind)
 			Expect(t, NoError(err), "kind %q", kind)
 			Expect(t, Equals(kind, bundle.Kind))
 		})
@@ -181,7 +181,7 @@ func TestParseBundleLine_AllowedKindValues(t *testing.T) {
 }
 
 func TestParseBundleLine_InvalidFpathRule(t *testing.T) {
-	_, err := ParseBundleLine(`foo fpath-rule:invalid`)
+	_, err := ParseBundleLine(`foo/bar fpath-rule:invalid`)
 	Expect(t, AnError(err), "invalid fpath-rule should error")
 }
 
@@ -189,7 +189,7 @@ func TestParseBundleLine_AllowedFpathRules(t *testing.T) {
 	rules := []string{FpathRuleAppend, FpathRulePrepend}
 	for _, rule := range rules {
 		t.Run(rule, func(t *testing.T) {
-			bundle, err := ParseBundleLine(`foo fpath-rule:` + rule)
+			bundle, err := ParseBundleLine(`foo/bar fpath-rule:` + rule)
 			Expect(t, NoError(err), "fpath-rule %q", rule)
 			Expect(t, Equals(rule, bundle.FpathRule))
 		})

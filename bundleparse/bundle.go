@@ -106,9 +106,15 @@ func ParseBundlesWith(input string, presets Presets) ([]Bundle, Presets, error) 
 
 		switch parsed.Directive {
 		case UsingDirective:
+			if err := validateTarget("using", parsed.Name); err != nil {
+				return nil, nil, ParseError{Line: idx + 1, Err: err}
+			}
 			usingDirective = &parsed
 			continue
 		case PresetDirective:
+			if err := validateTarget("preset", parsed.Name); err != nil {
+				return nil, nil, ParseError{Line: idx + 1, Err: err}
+			}
 			if err := validateAnnotations(parsed.Name, parsed.Annotations); err != nil {
 				return nil, nil, ParseError{Line: idx + 1, Err: err}
 			}
@@ -123,7 +129,7 @@ func ParseBundlesWith(input string, presets Presets) ([]Bundle, Presets, error) 
 		// a bare word under a path-style using: resolves to its own
 		// subdirectory, so the target's preset is not its preset
 		presetable := true
-		if usingDirective != nil && !strings.Contains(parsed.Name, "/") {
+		if usingDirective != nil && classifyBundle(parsed.Name) == typeWord {
 			presetable = !isLocalName(usingDirective.Name)
 			parsed = applyUsingDirective(parsed, *usingDirective)
 		}
@@ -201,6 +207,9 @@ func bundleFromParsed(parsed ParsedLine) (Bundle, error) {
 	}
 	if strings.TrimSpace(parsed.Name) == "" {
 		return Bundle{}, fmt.Errorf("missing bundle name")
+	}
+	if err := validateBundleName(parsed.Name); err != nil {
+		return Bundle{}, err
 	}
 
 	bundle := Bundle{Name: parsed.Name}
