@@ -72,6 +72,9 @@ func (g gitProject) ensureTag() error {
 	if isDetached(g.folder) && tagSpec(g.folder) == g.Tag {
 		return nil
 	}
+	if err := requireGit(); err != nil {
+		return err
+	}
 	name, err := resolveTag(g.URL, g.Tag)
 	if err != nil {
 		return err
@@ -92,6 +95,9 @@ func (g gitProject) checkoutTag(name string) error {
 // updateTag moves a tag: range clone to the highest tag its range allows.
 // A range nothing matches any more leaves the clone where it is.
 func (g gitProject) updateTag() error {
+	if err := requireGit(); err != nil {
+		return err
+	}
 	log.Println("updating:", g.URL)
 	name, err := resolveTag(g.URL, g.Tag)
 	if errors.Is(err, errNoTag) {

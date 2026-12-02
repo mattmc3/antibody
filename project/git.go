@@ -98,6 +98,9 @@ func (g gitProject) Download() error {
 	created := false
 	if _, err := os.Stat(g.folder); os.IsNotExist(err) {
 		created = true
+		if err := requireGit(); err != nil {
+			return err
+		}
 		// #nosec
 		args := []string{
 			"clone",
@@ -150,6 +153,9 @@ func (g gitProject) ensureBranch() error {
 			g.clearTagSpec()
 		}
 		return nil
+	}
+	if err := requireGit(); err != nil {
+		return err
 	}
 	g.clearTagSpec()
 	target := g.Version
@@ -255,6 +261,9 @@ func gitRun(folder string, args ...string) error {
 }
 
 func (g gitProject) Update() error {
+	if err := requireGit(); err != nil {
+		return err
+	}
 	log.Println("updating:", g.URL)
 	oldRev, err := commit(g.folder)
 	if err != nil {
@@ -310,6 +319,9 @@ func (g gitProject) ensurePinned() error {
 	// Pins are hex, so a "ref: ..." HEAD never matches.
 	if strings.HasPrefix(headSHA(g.folder), g.Pin) {
 		return nil
+	}
+	if err := requireGit(); err != nil {
+		return err
 	}
 	if gitCheckoutDetach(g.folder, g.Pin) == nil {
 		return nil
