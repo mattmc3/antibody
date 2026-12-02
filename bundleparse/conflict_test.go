@@ -95,7 +95,7 @@ func TestParseBundles_BranchUnderUsingDirective(t *testing.T) {
 
 	bundles, err := ParseBundles(input)
 	Expect(t, NoError(err))
-	Expect(t, Equals(2, len(bundles)))
+	Expect(t, Equals(3, len(bundles)))
 }
 
 func TestParseBundles_LocalBundlesIgnoreBranch(t *testing.T) {

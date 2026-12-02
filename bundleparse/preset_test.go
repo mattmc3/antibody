@@ -56,8 +56,9 @@ func TestParseBundles_PresetLosesToUsingDirective(t *testing.T) {
 
 	bundles, err := ParseBundles(input)
 	Expect(t, NoError(err))
-	Expect(t, Equals(1, len(bundles)))
+	Expect(t, Equals(2, len(bundles)))
 	Expect(t, Equals("using", bundles[0].Branch))
+	Expect(t, Equals("using", bundles[1].Branch))
 }
 
 func TestParseBundles_PresetReachesBareWordsUnderUsing(t *testing.T) {
@@ -69,9 +70,10 @@ func TestParseBundles_PresetReachesBareWordsUnderUsing(t *testing.T) {
 
 	bundles, err := ParseBundles(input)
 	Expect(t, NoError(err))
-	Expect(t, Equals(1, len(bundles)))
+	Expect(t, Equals(2, len(bundles)))
 	Expect(t, Equals(sha, bundles[0].Pin))
-	Expect(t, Equals("plugins/git", bundles[0].Path))
+	Expect(t, Equals(sha, bundles[1].Pin))
+	Expect(t, Equals("plugins/git", bundles[1].Path))
 }
 
 func TestParseBundles_PresetAppliesOnlyToLaterEntries(t *testing.T) {

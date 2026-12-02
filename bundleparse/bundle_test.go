@@ -88,6 +88,12 @@ func TestParseBundles_UsingDirectiveAppliesToBareBundle(t *testing.T) {
 	want := []Bundle{
 		{
 			Name:             "ohmyzsh/ohmyzsh",
+			Kind:             "clone",
+			Line:             1,
+			ExtraAnnotations: map[string]string{},
+		},
+		{
+			Name:             "ohmyzsh/ohmyzsh",
 			Kind:             "zsh",
 			Path:             "foo",
 			Line:             2,
@@ -108,6 +114,12 @@ func TestParseBundles_UsingDirectivePreservesExplicitPath(t *testing.T) {
 	Expect(t, NoError(err))
 
 	want := []Bundle{
+		{
+			Name:             "ohmyzsh/ohmyzsh",
+			Kind:             "clone",
+			Line:             1,
+			ExtraAnnotations: map[string]string{},
+		},
 		{
 			Name:             "ohmyzsh/ohmyzsh",
 			Kind:             "zsh",
@@ -131,6 +143,13 @@ func TestParseBundles_UsingDirectiveAppliesToMultipleBareBundles(t *testing.T) {
 	Expect(t, NoError(err))
 
 	want := []Bundle{
+		{
+			Name:             "ohmyzsh/ohmyzsh",
+			Kind:             "clone",
+			Pin:              "abcdef",
+			Line:             1,
+			ExtraAnnotations: map[string]string{},
+		},
 		{
 			Name:             "ohmyzsh/ohmyzsh",
 			Kind:             "zsh",
@@ -229,5 +248,59 @@ func TestParseBundles_PathUsingResolvesWordsToSubdirs(t *testing.T) {
 		Expect(t, Equals(tc.name, bundles[0].Name), tc.input)
 		Expect(t, Equals(tc.path, bundles[0].Path), tc.input)
 		Expect(t, Equals(tc.kind, bundles[0].Kind), tc.input)
+	}
+}
+
+// A repo using: clones its repo even with no words after it, keeping its
+// annotations but not path:; kind: there is only the default for words.
+func TestParseBundles_UsingRepoEmitsCloneEntry(t *testing.T) {
+	bundles, err := ParseBundles("using:foo/bar path:plugins kind:fpath branch:main\ngit")
+	Expect(t, NoError(err))
+	Expect(t, Equals(2, len(bundles)))
+	Expect(t, Equals("foo/bar", bundles[0].Name))
+	Expect(t, Equals(KindClone, bundles[0].Kind))
+	Expect(t, Equals("", bundles[0].Path))
+	Expect(t, Equals("main", bundles[0].Branch))
+	Expect(t, Equals(1, bundles[0].Line))
+	Expect(t, Equals(KindFpath, bundles[1].Kind))
+	Expect(t, Equals("plugins/git", bundles[1].Path))
+
+	bundles, err = ParseBundles("using:foo/bar")
+	Expect(t, NoError(err))
+	Expect(t, Equals(1, len(bundles)))
+	Expect(t, Equals(KindClone, bundles[0].Kind))
+}
+
+func TestParseBundles_LocalUsingEmitsNoEntry(t *testing.T) {
+	bundles, err := ParseBundles("using:~/local\ngit")
+	Expect(t, NoError(err))
+	Expect(t, Equals(1, len(bundles)))
+	Expect(t, Equals("~/local/git", bundles[0].Name))
+}
+
+func TestParseBundles_BareCarriageReturns(t *testing.T) {
+	bundles, err := ParseBundles("a/b\rc/d\r")
+	Expect(t, NoError(err))
+	Expect(t, Equals(2, len(bundles)))
+}
+
+// An empty value means "use the default", and still beats a preset.
+func TestParseBundles_EmptyAnnotationValue(t *testing.T) {
+	bundles, err := ParseBundles("preset:foo/bar branch:dev\nfoo/bar branch: kind: fpath-rule:")
+	Expect(t, NoError(err))
+	Expect(t, Equals("", bundles[0].Branch))
+	Expect(t, Equals(KindZsh, bundles[0].Kind))
+	Expect(t, Equals("", bundles[0].FpathRule))
+}
+
+func TestParseBundles_AntidoteErrorWording(t *testing.T) {
+	for line, want := range map[string]string{
+		"foo/bar kind":           "Expecting 'key:value' form for annotation 'kind'",
+		"foo/bar kind:nope":      "unexpected kind value: 'nope'",
+		"foo/bar fpath-rule:nah": "unexpected fpath rule: 'nah'",
+	} {
+		_, err := ParseBundles(line)
+		Expect(t, AnError(err), line)
+		Expect(t, Contains(err.Error(), want), line)
 	}
 }

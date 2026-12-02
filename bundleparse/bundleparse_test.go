@@ -132,9 +132,15 @@ func TestParseLine(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name:    "missing value",
-			input:   `foo kind:`,
-			wantErr: true,
+			name:  "empty value",
+			input: `foo kind:`,
+			want: ParsedLine{
+				Directive: BundleDirective,
+				Name:      "foo",
+				Annotations: map[string]string{
+					"kind": "",
+				},
+			},
 		},
 		{
 			name:    "unterminated double quote",
@@ -250,4 +256,17 @@ func TestParseLine_PresetDirective(t *testing.T) {
 func TestParseLine_PresetDirectiveMissingTarget(t *testing.T) {
 	_, err := ParseLine(`preset: pin:abc123`)
 	Expect(t, AnError(err), "empty preset target should error")
+}
+
+// Like zsh, # only starts a comment at the start of a word.
+func TestParseLine_HashInsideWord(t *testing.T) {
+	got, err := ParseLine(`foo/bar branch:fix#12 tag:v1#rc # trailing`)
+	Expect(t, NoError(err))
+	Expect(t, Equals("fix#12", got.Annotations["branch"]))
+	Expect(t, Equals("v1#rc", got.Annotations["tag"]))
+	Expect(t, Equals(2, len(got.Annotations)))
+
+	got, err = ParseLine(`foo/bar#x kind:zsh`)
+	Expect(t, NoError(err))
+	Expect(t, Equals("foo/bar#x", got.Name))
 }

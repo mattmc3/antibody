@@ -86,6 +86,7 @@ func ParseBundles(input string) ([]Bundle, error) {
 // call at a time can carry them across calls.
 func ParseBundlesWith(input string, presets Presets) ([]Bundle, Presets, error) {
 	input = strings.ReplaceAll(input, "\r\n", "\n")
+	input = strings.ReplaceAll(input, "\r", "\n")
 	lines := strings.Split(input, "\n")
 	bundles := make([]Bundle, 0, len(lines))
 	var usingDirective *ParsedLine
@@ -109,8 +110,16 @@ func ParseBundlesWith(input string, presets Presets) ([]Bundle, Presets, error) 
 			if err := validateTarget("using", parsed.Name); err != nil {
 				return nil, nil, ParseError{Line: idx + 1, Err: err}
 			}
-			usingDirective = &parsed
-			continue
+			using := parsed
+			usingDirective = &using
+			if isLocalName(parsed.Name) {
+				continue
+			}
+			// A repo using: also clones its repo, whether or not words follow.
+			entry := ParsedLine{Directive: BundleDirective, Name: parsed.Name, Annotations: maps.Clone(parsed.Annotations)}
+			delete(entry.Annotations, KeyPath)
+			entry.Annotations[KeyKind] = KindClone
+			parsed = entry
 		case PresetDirective:
 			if err := validateTarget("preset", parsed.Name); err != nil {
 				return nil, nil, ParseError{Line: idx + 1, Err: err}
@@ -332,16 +341,17 @@ func ValidatePin(name, pin string) error {
 	return nil
 }
 
+// An empty kind: or fpath-rule: means the default, as in antidote.
 func validateKind(value string) error {
-	if _, ok := validKindValues[value]; !ok {
-		return fmt.Errorf("invalid kind %q", value)
+	if _, ok := validKindValues[value]; !ok && value != "" {
+		return fmt.Errorf("unexpected kind value: '%s'", value)
 	}
 	return nil
 }
 
 func validateFpathRule(value string) error {
-	if _, ok := validFpathRules[value]; !ok {
-		return fmt.Errorf("invalid fpath-rule %q", value)
+	if _, ok := validFpathRules[value]; !ok && value != "" {
+		return fmt.Errorf("unexpected fpath rule: '%s'", value)
 	}
 	return nil
 }

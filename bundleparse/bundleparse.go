@@ -41,7 +41,7 @@ func ParseLine(line string) (ParsedLine, error) {
 
 	// --- parse first token as bundle ---
 	start := i
-	for i < n && !isSpace(line[i]) && line[i] != '#' {
+	for i < n && !isSpace(line[i]) {
 		i++
 	}
 
@@ -93,7 +93,7 @@ func ParseLine(line string) (ParsedLine, error) {
 		}
 
 		if i >= n || line[i] != ':' {
-			return ParsedLine{}, fmt.Errorf("expected ':' after key near %q", line[start:])
+			return ParsedLine{}, fmt.Errorf("Expecting 'key:value' form for annotation '%s'", line[start:i])
 		}
 
 		key := line[start:i]
@@ -104,7 +104,8 @@ func ParseLine(line string) (ParsedLine, error) {
 		}
 
 		if i >= n {
-			return ParsedLine{}, fmt.Errorf("missing value for key %q", key)
+			result.Annotations[key] = ""
+			break
 		}
 
 		var val strings.Builder
@@ -150,7 +151,7 @@ func ParseLine(line string) (ParsedLine, error) {
 
 		default:
 			// --- unquoted ---
-			for i < n && !isSpace(line[i]) && line[i] != '#' {
+			for i < n && !isSpace(line[i]) {
 				if line[i] == '\\' {
 					i++
 					if i >= n {

@@ -77,5 +77,5 @@ func TestParseBundles_ValidFormsStillParse(t *testing.T) {
 	input := "foo/bar\nhttps://gitlab.com/group/subgroup/repo\ngit@github.com:foo/baz\n~/local\n$ZDOTDIR/plugins\nusing:ohmyzsh/ohmyzsh\ngit"
 	bundles, err := ParseBundles(input)
 	Expect(t, NoError(err))
-	Expect(t, Equals(6, len(bundles)))
+	Expect(t, Equals(7, len(bundles)))
 }
