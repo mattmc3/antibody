@@ -29,16 +29,9 @@ type gitProject struct {
 // NewClonedGit is a git project that was already cloned, so, only Update
 // will work here.
 func NewClonedGit(home, folderName string) Project {
-	folderPath := filepath.Join(home, folderName)
-	version, err := branch(folderPath)
-	if err != nil {
-		version = ""
-	}
-	url := escapedPathToURL(folderName)
 	return gitProject{
-		folder:  folderPath,
-		Version: version,
-		URL:     url,
+		folder: filepath.Join(home, folderName),
+		URL:    escapedPathToURL(folderName),
 	}
 }
 
@@ -295,23 +288,73 @@ func (g gitProject) Update() error {
 	return nil
 }
 
+// pull fetches and rebases onto the upstream branch with autostash, so a
+// plugin clone with local edits still updates.
 func (g gitProject) pull() error {
-	// #nosec
-	args := []string{
-		"pull",
-		"--recurse-submodules",
-		"origin",
+	if err := gitRun(g.folder, "fetch", "--quiet"); err != nil {
+		return err
 	}
-	if g.Version != "" {
-		args = append(args, g.Version)
+	upstream, err := gitOutput(g.folder, "rev-parse", "--abbrev-ref", "@{upstream}")
+	if err != nil {
+		// No upstream branch means nothing to update to.
+		return nil
 	}
-	cmd := exec.Command("git", args...)
-	cmd.Env = gitCmdEnv
-	cmd.Dir = g.folder
-	if bts, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("git update failed: %w: %s", err, strings.TrimSpace(string(bts)))
+	// A shallow graft can hide the shared history, and a rebase would then
+	// replay commits that are already upstream and conflict.
+	if isShallow(g.folder) && gitRun(g.folder, "merge-base", "--is-ancestor", "HEAD", upstream) != nil {
+		err = g.resetTo(upstream)
+	} else {
+		err = g.rebase(upstream)
+	}
+	if err != nil {
+		return err
+	}
+	return updateSubmodules(g.folder)
+}
+
+// rebase keeps local edits that no longer apply in the stash; git would
+// otherwise leave conflict markers in a file the shell sources.
+func (g gitProject) rebase(upstream string) error {
+	if err := gitRun(g.folder, "rebase", "--quiet", "--autostash", upstream); err != nil {
+		return err
+	}
+	if conflicted, _ := gitOutput(g.folder, "diff", "--name-only", "--diff-filter=U"); conflicted != "" {
+		if err := gitRun(g.folder, "reset", "--quiet", "--hard"); err != nil {
+			return err
+		}
+		g.warnStashed()
 	}
 	return nil
+}
+
+// resetTo takes upstream as-is, carrying local edits across in the stash.
+func (g gitProject) resetTo(upstream string) error {
+	stashed := gitRun(g.folder, "diff", "--quiet", "HEAD") != nil &&
+		gitRun(g.folder, "stash", "push", "--quiet") == nil
+	if err := gitRun(g.folder, "reset", "--quiet", "--hard", upstream); err != nil {
+		return err
+	}
+	if stashed && gitRun(g.folder, "stash", "pop", "--quiet") != nil {
+		if err := gitRun(g.folder, "reset", "--quiet", "--hard", upstream); err != nil {
+			return err
+		}
+		g.warnStashed()
+	}
+	return nil
+}
+
+func (g gitProject) warnStashed() {
+	log.Printf("%s: local changes conflicted, kept in the stash (git -C %s stash pop)", g.URL, g.folder)
+}
+
+func updateSubmodules(folder string) error {
+	if _, err := os.Stat(filepath.Join(folder, ".gitmodules")); err != nil {
+		return nil
+	}
+	if err := gitRun(folder, "submodule", "--quiet", "sync", "--recursive"); err != nil {
+		return err
+	}
+	return gitRun(folder, "submodule", "--quiet", "update", "--init", "--recursive")
 }
 
 func commit(folder string) (string, error) {
@@ -391,14 +434,6 @@ func readGitFile(folder, name string) string {
 		return ""
 	}
 	return strings.TrimSpace(string(data))
-}
-
-func branch(folder string) (string, error) {
-	// #nosec
-	cmd := exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD")
-	cmd.Dir = folder
-	branch, err := cmd.Output()
-	return strings.ReplaceAll(string(branch), "\n", ""), err
 }
 
 func escapedPathFromURL(u *url.URL) string {

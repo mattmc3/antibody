@@ -401,16 +401,17 @@ func TestDownloadMatchingBranchNeedsNoGit(t *testing.T) {
 	}
 }
 
-// Characterizes a latent shallow-clone bug: after an upstream history
-// rewrite, a depth-1 clone cannot pull and Update errors.
-func TestUpdateAfterUpstreamRewriteFails(t *testing.T) {
+// After an upstream history rewrite, a depth-1 clone shares no history with
+// upstream, so update takes upstream as-is instead of rebasing.
+func TestUpdateAfterUpstreamRewrite(t *testing.T) {
 	upstream := gittest.New(t)
 	home := home(t)
 	repo := newGitT(t, home, upstream.URL())
 	Expect(t, NoError(repo.Download()))
 	upstream.WriteFile("new.txt", "new\n")
-	upstream.Amend("rewritten history")
-	Expect(t, AnError(repo.Update()))
+	rewritten := upstream.Amend("rewritten history")
+	Expect(t, NoError(repo.Update()))
+	Expect(t, Equals(rewritten, headCommit(t, repo)))
 }
 
 func TestDownloadNonExistentRepo(t *testing.T) {

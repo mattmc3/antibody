@@ -65,10 +65,7 @@ func (g gitProject) updateMinAge(days int) error {
 	if err := gitRun(g.folder, "merge", "--quiet", "--ff-only", sha); err != nil {
 		return err
 	}
-	if _, err := os.Stat(filepath.Join(g.folder, ".gitmodules")); err == nil {
-		return gitRun(g.folder, "submodule", "--quiet", "update", "--init", "--recursive")
-	}
-	return nil
+	return updateSubmodules(g.folder)
 }
 
 func (g gitProject) minAgeSHA(days int, ref string) (string, error) {
