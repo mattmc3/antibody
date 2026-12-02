@@ -7,6 +7,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.2.0] - 2026-12-01
+
+### Added
+- `tag:` annotation to hold or follow tags. `tag:v1.2.3` stays on that
+  tag and `update` skips it; `tag:*`, `tag:^1`, `tag:^1.2`, and
+  `tag:^1.2.3` follow the highest stable version tag in that range,
+  and `update` moves them forward. Versions compare numerically and
+  pre-releases are skipped
+- `min-age` keeps bundles a number of days behind upstream, so a bad
+  push has time to be noticed. `[bundle] min-age` in the config sets a
+  default and a `min-age:<days>` annotation overrides it per bundle.
+  Pinned and `tag:` bundles ignore it
+- `defer-options` for `zsh-defer` flags (eg: `-t 1`): `[defer] options`
+  in the config, or a `defer-options:"<flags>"` annotation per bundle
+- `antibody update -n/--dry-run` prints what `update` would move
+  without changing any clone
+- `antibody list -l/--long` prints each clone's repo, path, URL, SHA,
+  and any pin or tag
+- `$ANTIBODY_CONFIG` names the config file, ahead of the XDG one
+
+### Changed
+- Requires git 2.29 or newer, checked once before cloning or fetching
+- `pin:` accepts abbreviated SHAs down to 7 characters, and
+  64-character SHA-256 IDs. A full SHA is still the stronger lock. A
+  tag name in `pin:` is an error that points to `tag:`
+- Pinned bundles check out in the repo's normal clone folder instead
+  of a separate `-SLASH-tree-SLASH-<sha>` folder. Old pinned folders
+  are left on disk; remove them by hand
+- Invalid bundle names fail when the plugins file is parsed, with
+  antidote's messages: a bare word with no `using:`, `owner/repo/more`,
+  a trailing `/`, and `:` or `@` outside a URL. These used to fail only
+  when the clone reached the network. `using:` and `preset:` targets
+  get the same check
+- `update` rebases onto the upstream branch with autostash instead of
+  running `git pull`, so a clone with local edits still updates. Edits
+  that conflict stay in the stash, out of the plugin files
+- A repo `using:` line clones its repo even with no words after it
+- `#` starts a comment only at the start of a word, so values like
+  `branch:fix#12` stay whole
+- An empty annotation value (eg: `branch:`) means the default, and
+  still overrides a preset
+- Error messages for annotations, `kind:`, and `fpath-rule:` match
+  antidote's wording
+
+### Fixed
+- Editing or dropping `branch:` on an existing clone had no effect
+- Under `using:<repo>` with no `path:`, a bare word resolved to
+  `<repo>/<word>` instead of `<word>`, and under a local
+  `using:<dir>`, bare words did not resolve to `<dir>/<word>`
+- `using:` did not carry across the one-call-per-line `antibody bundle`
+  that `antibody init` generates; it now carries through
+  `$ANTIBODY_USING`
+- `update` reported only the first failure; it now reports each one,
+  with its repo URL
+- `update` failed on a shallow clone after an upstream force push; it
+  now takes upstream as-is
+- The release workflow ran changelog text as shell commands, which
+  left the v7.1.0 release without binaries
+
 ## [7.1.0] - 2026-08-15
 
 ### Added
