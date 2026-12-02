@@ -62,3 +62,16 @@ func TestCLIConfigMalformed(t *testing.T) {
 	Expect(t, res.exitCode != 0, "expected failure exit code")
 	Expect(t, Contains(res.stderr, "failed to parse config"))
 }
+
+// $ANTIBODY_CONFIG names the config file, ahead of the XDG one.
+func TestCLIConfigEnvOverridesPath(t *testing.T) {
+	plugin := pluginFixture(t)
+	home := t.TempDir()
+	writeConfig(t, home, "[fpath]\nrule = \"append\"\n")
+	custom := filepath.Join(t.TempDir(), "custom.toml")
+	Expect(t, NoError(os.WriteFile(custom, []byte("[fpath]\nrule = \"prepend\"\n"), 0o644)))
+
+	res := runCLIEnv(t, home, "", []string{"ANTIBODY_CONFIG=" + custom}, "bundle", plugin.URL())
+	Expect(t, Equals(0, res.exitCode), res.stderr)
+	Expect(t, Contains(res.stdout, "fpath=( "))
+}

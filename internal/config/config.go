@@ -52,8 +52,9 @@ var (
 	instanceMu sync.Mutex
 )
 
-// Load reads ~/.config/antibody/antibody.toml and stores it as the singleton
-// returned by Get. Call once at startup. A missing file is not an error.
+// Load reads $ANTIBODY_CONFIG, or ~/.config/antibody/antibody.toml, and
+// stores it as the singleton returned by Get. Call once at startup. A
+// missing file is not an error.
 func Load() (*Config, error) {
 	instanceMu.Lock()
 	defer instanceMu.Unlock()
@@ -189,7 +190,12 @@ func expandTilde(dir string) string {
 	return filepath.Join(home, dir[2:])
 }
 
+// configPath is $ANTIBODY_CONFIG when set, else antibody.toml under the
+// XDG config dir.
 func configPath() (string, error) {
+	if path := os.Getenv("ANTIBODY_CONFIG"); path != "" {
+		return expandTilde(path), nil
+	}
 	dir := os.Getenv("XDG_CONFIG_HOME")
 	if dir == "" {
 		home, err := os.UserHomeDir()

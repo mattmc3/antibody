@@ -206,3 +206,11 @@ func TestConfig_DeferOptions(t *testing.T) {
 	Expect(t, NoError(err))
 	Expect(t, Equals("-t 1", cfg.DeferOptions()))
 }
+
+func TestConfigPath_AntibodyConfigWins(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "/xdg")
+	t.Setenv("ANTIBODY_CONFIG", "/elsewhere/my.toml")
+	p, err := configPath()
+	Expect(t, NoError(err))
+	Expect(t, Equals("/elsewhere/my.toml", p))
+}
