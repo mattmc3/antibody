@@ -218,15 +218,15 @@ func TestParseBundles_PresetSkipsBareWordsUnderPathStyleUsing(t *testing.T) {
 }
 
 func TestParseBundlesWith_CarriesPresetsInAndOut(t *testing.T) {
-	_, presets, err := ParseBundlesWith("preset:foo/bar branch:main", nil)
+	_, ctx, err := ParseBundlesWith("preset:foo/bar branch:main", Context{})
 	Expect(t, NoError(err))
 
-	bundles, presets, err := ParseBundlesWith("foo/bar", presets)
+	bundles, ctx, err := ParseBundlesWith("foo/bar", ctx)
 	Expect(t, NoError(err))
 	Expect(t, Equals(1, len(bundles)))
 	Expect(t, Equals("main", bundles[0].Branch))
 
-	bundles, _, err = ParseBundlesWith("foo/bar path:lib", presets)
+	bundles, _, err = ParseBundlesWith("foo/bar path:lib", ctx)
 	Expect(t, NoError(err))
 	Expect(t, Equals("main", bundles[0].Branch))
 }
@@ -239,4 +239,15 @@ func TestParseBundles_PresetLocalPathKeepsGitSuffix(t *testing.T) {
 	Expect(t, NoError(err))
 	Expect(t, Equals(1, len(bundles)))
 	Expect(t, Equals(KindZsh, bundles[0].Kind))
+}
+
+func TestParseBundlesWith_CarriesUsing(t *testing.T) {
+	_, ctx, err := ParseBundlesWith("using:foo/bar path:plugins", Context{})
+	Expect(t, NoError(err))
+	Expect(t, ctx.Using != nil)
+
+	bundles, _, err := ParseBundlesWith("git", ctx)
+	Expect(t, NoError(err))
+	Expect(t, Equals(1, len(bundles)))
+	Expect(t, Equals("plugins/git", bundles[0].Path))
 }

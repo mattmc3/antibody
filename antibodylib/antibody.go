@@ -16,9 +16,9 @@ type Antibody struct {
 	r           io.Reader
 	parallelism int
 	Home        string
-	// Presets seeds Bundle with fallback annotations from earlier calls, and
-	// holds the presets in effect once Bundle returns.
-	Presets bundleparse.Presets
+	// Context seeds Bundle with presets and the using: line from earlier
+	// calls, and holds the context in effect once Bundle returns.
+	Context bundleparse.Context
 }
 
 // New creates a new Antibody instance with the given parameters
@@ -44,11 +44,11 @@ func (a *Antibody) Bundle() (string, error) {
 	hasDefer := false
 	// normalize bare \r line endings
 	input := strings.ReplaceAll(strings.Join(lines, "\n"), "\r", "\n")
-	parsedBundles, presets, err := bundleparse.ParseBundlesWith(input, a.Presets)
+	parsedBundles, ctx, err := bundleparse.ParseBundlesWith(input, a.Context)
 	if err != nil {
 		return "", err
 	}
-	a.Presets = presets
+	a.Context = ctx
 	for _, parsed := range parsedBundles {
 		if parsed.Kind == bundleparse.KindDefer {
 			hasDefer = true

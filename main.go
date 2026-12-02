@@ -112,46 +112,65 @@ func bundle(bundles []string) {
 		input = bytes.NewBufferString(strings.Join(bundles, " "))
 	}
 	ab := antibodylib.New(findHome(), input, opts.parallelism)
-	ab.Presets = presetsFromEnv()
+	ab.Context = contextFromEnv()
 	sh, err := ab.Bundle()
 	fatalIfError(err, "failed to bundle")
 	fmt.Println(sh)
-	if export := presetExport(ab.Presets); export != "" {
+	for _, export := range contextExports(ab.Context) {
 		fmt.Println(export)
 	}
 }
 
-// presetsFromEnv reads the presets an earlier dynamic-mode call exported. The
-// export outlives that call, so a static bundling must not pick it up.
-func presetsFromEnv() bundleparse.Presets {
-	raw := os.Getenv("ANTIBODY_PRESETS")
-	if raw == "" || !dynamicMode() {
-		return nil
+// contextFromEnv reads the presets and using: line an earlier dynamic-mode
+// call exported. The exports outlive that call, so a static bundling must
+// not pick them up.
+func contextFromEnv() bundleparse.Context {
+	var ctx bundleparse.Context
+	if !dynamicMode() {
+		return ctx
 	}
-	var presets bundleparse.Presets
-	if err := json.Unmarshal([]byte(raw), &presets); err != nil {
-		log.Printf("ignoring unreadable $ANTIBODY_PRESETS: %v", err)
-		return nil
-	}
-	return presets
+	readEnvJSON("ANTIBODY_PRESETS", &ctx.Presets)
+	readEnvJSON("ANTIBODY_USING", &ctx.Using)
+	return ctx
 }
 
-// presetExport returns the line that hands presets to the next dynamic-mode
-// call, which the shell picks up by sourcing this output.
-func presetExport(presets bundleparse.Presets) string {
-	if len(presets) == 0 || !dynamicMode() {
-		return ""
+func readEnvJSON(name string, v any) {
+	raw := os.Getenv(name)
+	if raw == "" {
+		return
 	}
-	data, err := json.Marshal(presets)
+	if err := json.Unmarshal([]byte(raw), v); err != nil {
+		log.Printf("ignoring unreadable $%s: %v", name, err)
+	}
+}
+
+// contextExports returns the lines that hand the context to the next
+// dynamic-mode call, which the shell picks up by sourcing this output.
+func contextExports(ctx bundleparse.Context) []string {
+	if !dynamicMode() {
+		return nil
+	}
+	var exports []string
+	if len(ctx.Presets) > 0 {
+		exports = append(exports, envExport("ANTIBODY_PRESETS", ctx.Presets))
+	}
+	if ctx.Using != nil {
+		exports = append(exports, envExport("ANTIBODY_USING", ctx.Using))
+	}
+	return exports
+}
+
+func envExport(name string, v any) string {
+	data, err := json.Marshal(v)
 	if err != nil {
-		log.Printf("could not export presets: %v", err)
+		log.Printf("could not export %s: %v", name, err)
 		return ""
 	}
-	return "export ANTIBODY_PRESETS=" + singleQuote(string(data))
+	return "export " + name + "=" + singleQuote(string(data))
 }
 
 // dynamicMode reports whether antibody init's shell function is sourcing this
-// output, which is the only case where preset state carries between calls.
+// output, which is the only case where parser context carries between calls.
 func dynamicMode() bool {
 	return os.Getenv("ANTIBODY_DYNAMIC") == "true"
 }

@@ -79,22 +79,29 @@ func (e ParseError) Unwrap() error {
 // Each non-empty line is passed through ParseLine, then validated and
 // converted into a Bundle struct.
 func ParseBundles(input string) ([]Bundle, error) {
-	bundles, _, err := ParseBundlesWith(input, nil)
+	bundles, _, err := ParseBundlesWith(input, Context{})
 	return bundles, err
 }
 
-// ParseBundlesWith parses input starting from the given presets and returns
-// the presets in effect afterwards, so a caller bundling a plugins file one
-// call at a time can carry them across calls.
-func ParseBundlesWith(input string, presets Presets) ([]Bundle, Presets, error) {
+// Context is parser state that outlives a single line: the presets in
+// effect and the active using: line.
+type Context struct {
+	Presets Presets
+	Using   *ParsedLine
+}
+
+// ParseBundlesWith parses input starting from the given context and returns
+// the context in effect afterwards, so a caller bundling a plugins file one
+// call at a time can carry it across calls.
+func ParseBundlesWith(input string, ctx Context) ([]Bundle, Context, error) {
 	input = strings.ReplaceAll(input, "\r\n", "\n")
 	input = strings.ReplaceAll(input, "\r", "\n")
 	lines := strings.Split(input, "\n")
 	bundles := make([]Bundle, 0, len(lines))
-	var usingDirective *ParsedLine
+	usingDirective := ctx.Using
 
 	carried := Presets{}
-	maps.Copy(carried, presets)
+	maps.Copy(carried, ctx.Presets)
 	cloned := clones{}
 
 	for idx, line := range lines {
@@ -104,13 +111,13 @@ func ParseBundlesWith(input string, presets Presets) ([]Bundle, Presets, error) 
 
 		parsed, err := ParseLine(line)
 		if err != nil {
-			return nil, nil, ParseError{Line: idx + 1, Err: err}
+			return nil, Context{}, ParseError{Line: idx + 1, Err: err}
 		}
 
 		switch parsed.Directive {
 		case UsingDirective:
 			if err := validateTarget("using", parsed.Name); err != nil {
-				return nil, nil, ParseError{Line: idx + 1, Err: err}
+				return nil, Context{}, ParseError{Line: idx + 1, Err: err}
 			}
 			using := parsed
 			usingDirective = &using
@@ -124,10 +131,10 @@ func ParseBundlesWith(input string, presets Presets) ([]Bundle, Presets, error) 
 			parsed = entry
 		case PresetDirective:
 			if err := validateTarget("preset", parsed.Name); err != nil {
-				return nil, nil, ParseError{Line: idx + 1, Err: err}
+				return nil, Context{}, ParseError{Line: idx + 1, Err: err}
 			}
 			if err := validateAnnotations(parsed.Name, parsed.Annotations); err != nil {
-				return nil, nil, ParseError{Line: idx + 1, Err: err}
+				return nil, Context{}, ParseError{Line: idx + 1, Err: err}
 			}
 			carried.set(parsed.Name, parsed.Annotations)
 			continue
@@ -150,16 +157,16 @@ func ParseBundlesWith(input string, presets Presets) ([]Bundle, Presets, error) 
 
 		bundle, err := bundleFromParsed(parsed)
 		if err != nil {
-			return nil, nil, ParseError{Line: idx + 1, Err: err}
+			return nil, Context{}, ParseError{Line: idx + 1, Err: err}
 		}
 		if err := cloned.check(bundle); err != nil {
-			return nil, nil, ParseError{Line: idx + 1, Err: err}
+			return nil, Context{}, ParseError{Line: idx + 1, Err: err}
 		}
 		bundle.Line = idx + 1
 		bundles = append(bundles, bundle)
 	}
 
-	return bundles, carried, nil
+	return bundles, Context{Presets: carried, Using: usingDirective}, nil
 }
 
 // ParseBundleLine parses a single bundle definition line.

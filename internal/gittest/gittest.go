@@ -41,6 +41,8 @@ func newRepo(t testing.TB, initArgs ...string) *Repo {
 	r.git("config", "user.email", "test@example.com")
 	r.git("config", "commit.gpgsign", "false")
 	r.git("config", "tag.gpgsign", "false")
+	// Keep the machine's global ignore rules out of fixture commits.
+	r.git("config", "core.excludesFile", os.DevNull)
 	r.WriteFile("file.txt", "hello\n")
 	r.Commit("initial")
 	return r

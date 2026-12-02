@@ -349,3 +349,54 @@ func presetExportValue(t *testing.T, stdout string) string {
 	Expect(t, m != nil, "no preset export in output: %s", stdout)
 	return strings.ReplaceAll(m[1], `'\''`, `'`)
 }
+
+func subpluginFixture(t *testing.T) *gittest.Repo {
+	t.Helper()
+	r := gittest.New(t)
+	r.WriteFile("plugins/foo/foo.plugin.zsh", "echo foo\n")
+	r.Commit("add subplugin")
+	return r
+}
+
+// antibody init runs one bundle call per line, so a using: line must reach
+// the bare words on later lines.
+func TestCLIBundleDynamicCarriesUsing(t *testing.T) {
+	upstream := subpluginFixture(t)
+	home := t.TempDir()
+
+	res := runCLIEnv(t, home, "", []string{"ANTIBODY_DYNAMIC=true"}, "bundle", "using:"+upstream.URL()+" path:plugins")
+	Expect(t, Equals(0, res.exitCode), res.stderr)
+	using := exportValue(t, "ANTIBODY_USING", res.stdout)
+
+	res = runCLIEnv(t, home, "", []string{"ANTIBODY_DYNAMIC=true", "ANTIBODY_USING=" + using}, "bundle", "foo")
+	Expect(t, Equals(0, res.exitCode), res.stderr)
+	Expect(t, Contains(res.stdout, "plugins/foo/foo.plugin.zsh"))
+}
+
+func TestCLIBundleStaticIgnoresUsingEnv(t *testing.T) {
+	upstream := subpluginFixture(t)
+	home := t.TempDir()
+
+	res := runCLIEnv(t, home, "", []string{"ANTIBODY_DYNAMIC=true"}, "bundle", "using:"+upstream.URL()+" path:plugins")
+	Expect(t, Equals(0, res.exitCode), res.stderr)
+	using := exportValue(t, "ANTIBODY_USING", res.stdout)
+
+	res = runCLIEnv(t, home, "", []string{"ANTIBODY_USING=" + using}, "bundle", "foo")
+	Expect(t, Equals(1, res.exitCode))
+	Expect(t, Contains(res.stderr, "Are you missing a 'using:' directive?"))
+}
+
+func TestCLIBundleStaticOmitsUsingExport(t *testing.T) {
+	upstream := subpluginFixture(t)
+	res := runCLI(t, t.TempDir(), "using:"+upstream.URL()+" path:plugins\nfoo\n", "bundle")
+	Expect(t, Equals(0, res.exitCode), res.stderr)
+	Expect(t, Contains(res.stdout, "plugins/foo/foo.plugin.zsh"))
+	Expect(t, Not(Contains(res.stdout, "ANTIBODY_USING")))
+}
+
+func exportValue(t *testing.T, name, stdout string) string {
+	t.Helper()
+	m := regexp.MustCompile(`export ` + name + `='(.*)'`).FindStringSubmatch(stdout)
+	Expect(t, m != nil, "no %s export in output: %s", name, stdout)
+	return strings.ReplaceAll(m[1], `'\''`, `'`)
+}
