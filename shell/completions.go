@@ -53,6 +53,11 @@ function _antibody {
 				"$help_flag[@]" \
 				'1:bundle:_antibody_installed_bundles' && ret=0
 			;;
+		(update)
+			_arguments \
+				"$help_flag[@]" \
+				'(-n --dry-run)'{-n,--dry-run}'[show what would be updated without changing anything]' && ret=0
+			;;
 		(list|ls)
 			_arguments \
 				"$help_flag[@]" \

@@ -400,3 +400,18 @@ func exportValue(t *testing.T, name, stdout string) string {
 	Expect(t, m != nil, "no %s export in output: %s", name, stdout)
 	return strings.ReplaceAll(m[1], `'\''`, `'`)
 }
+
+func TestCLIUpdateDryRun(t *testing.T) {
+	upstream := pluginFixture(t)
+	home := t.TempDir()
+	res := runCLI(t, home, "", "bundle", upstream.URL())
+	Expect(t, Equals(0, res.exitCode), res.stderr)
+	upstream.WriteFile("new.txt", "new\n")
+	upstream.Commit("new")
+
+	for _, flag := range []string{"-n", "--dry-run"} {
+		res = runCLI(t, home, "", "update", flag)
+		Expect(t, Equals(0, res.exitCode), res.stderr)
+		Expect(t, Contains(res.stderr, "would update: "+upstream.URL()), flag)
+	}
+}

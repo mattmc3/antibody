@@ -69,6 +69,16 @@ func List(home string) (result []string, err error) {
 
 // Update all projects in the given folder
 func Update(home string, parallelism int) error {
+	return update(home, parallelism, false)
+}
+
+// UpdateDryRun reports what Update would change without changing anything.
+// It fetches, but never merges, checks out, or deepens a clone.
+func UpdateDryRun(home string, parallelism int) error {
+	return update(home, parallelism, true)
+}
+
+func update(home string, parallelism int, dryRun bool) error {
 	folders, err := List(home)
 	if err != nil {
 		return err
@@ -100,10 +110,20 @@ func Update(home string, parallelism int) error {
 				log.Println("skipping detached repo:", url)
 				continue
 			}
-			run(url, gitProject{folder: folderPath, URL: url, Tag: spec}.updateTag)
+			tagged := gitProject{folder: folderPath, URL: url, Tag: spec}
+			if dryRun {
+				run(url, tagged.checkTag)
+			} else {
+				run(url, tagged.updateTag)
+			}
 			continue
 		}
-		run(url, NewClonedGit(home, folder).Update)
+		cloned := NewClonedGit(home, folder).(gitProject)
+		if dryRun {
+			run(url, cloned.checkUpdate)
+		} else {
+			run(url, cloned.Update)
+		}
 	}
 	_ = g.Wait()
 	slices.SortFunc(failed, func(a, b error) int { return strings.Compare(a.Error(), b.Error()) })

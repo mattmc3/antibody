@@ -29,6 +29,7 @@ type cliOptions struct {
 	dirs        bool
 	urls        bool
 	fpath       bool
+	dryRun      bool
 }
 
 // nolint: gochecknoglobals
@@ -66,8 +67,11 @@ func main() {
 	case "bundle":
 		bundle(newFlagSet("bundle").parse(args))
 	case "update":
-		newFlagSet("update").parse(args)
-		update()
+		fs := newFlagSet("update")
+		fs.BoolVar(&opts.dryRun, "dry-run", false, dryRunUsage)
+		fs.Alias("n", "dry-run")
+		fs.parse(args)
+		update(opts.dryRun)
 	case "home":
 		newFlagSet("home").parse(args)
 		fmt.Println(findHome())
@@ -179,11 +183,15 @@ func singleQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-func update() {
-	var home = findHome()
+func update(dryRun bool) {
+	home := findHome()
+	if dryRun {
+		fmt.Printf("Checking all bundles in %v...\n", home)
+		fatalIfError(project.UpdateDryRun(home, opts.parallelism), "failed to check for updates")
+		return
+	}
 	fmt.Printf("Updating all bundles in %v...\n", home)
-	var err = project.Update(home, opts.parallelism)
-	fatalIfError(err, "failed to update")
+	fatalIfError(project.Update(home, opts.parallelism), "failed to update")
 }
 
 func purge(bundle string) {
