@@ -160,7 +160,10 @@ func TestUsingDirective(t *testing.T) {
 	home := home(t)
 	repo := t.TempDir()
 
-	Expect(t, NoError(os.WriteFile(filepath.Join(repo, "myplugin.plugin.zsh"), []byte("echo hi"), 0644)))
+	for _, name := range []string{"git", "extract"} {
+		Expect(t, NoError(os.MkdirAll(filepath.Join(repo, name), 0o755)))
+		Expect(t, NoError(os.WriteFile(filepath.Join(repo, name, name+".plugin.zsh"), []byte("echo hi"), 0o644)))
+	}
 
 	bundles := []string{
 		"using:" + repo,
@@ -170,7 +173,8 @@ func TestUsingDirective(t *testing.T) {
 
 	sh, err := New(home, bytes.NewBufferString(strings.Join(bundles, "\n")), runtime.NumCPU()).Bundle()
 	Expect(t, NoError(err))
-	Expect(t, Contains(sh, `source "`+filepath.Join(repo, "myplugin.plugin.zsh")+`"`))
+	Expect(t, Contains(sh, `source "`+filepath.Join(repo, "git", "git.plugin.zsh")+`"`))
+	Expect(t, Contains(sh, `source "`+filepath.Join(repo, "extract", "extract.plugin.zsh")+`"`))
 }
 
 func TestBareCarriageReturnLineEndings(t *testing.T) {

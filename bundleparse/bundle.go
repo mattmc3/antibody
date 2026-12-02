@@ -165,18 +165,20 @@ func ParseBundleLine(line string) (Bundle, error) {
 	return bundle, nil
 }
 
+// applyUsingDirective expands a bare word under a using: line. Under a repo,
+// the word becomes a path inside it; under a local dir, the word names its
+// own subdirectory. Either way the word inherits the using: annotations.
 func applyUsingDirective(parsed ParsedLine, using ParsedLine) ParsedLine {
-	originalName := parsed.Name
-	parsed.Name = using.Name
-
-	if _, ok := parsed.Annotations[KeyPath]; !ok {
-		pathBase := using.Name
-		if usingPath, ok2 := using.Annotations[KeyPath]; ok2 && usingPath != "" {
-			pathBase = usingPath
-		}
-		if pathBase != "" {
-			pathBase = strings.TrimSuffix(pathBase, "/")
-			parsed.Annotations[KeyPath] = pathBase + "/" + originalName
+	word := parsed.Name
+	if prefix := strings.TrimSuffix(using.Annotations[KeyPath], "/"); prefix != "" {
+		word = prefix + "/" + word
+	}
+	if isLocalName(using.Name) {
+		parsed.Name = strings.TrimSuffix(using.Name, "/") + "/" + word
+	} else {
+		parsed.Name = using.Name
+		if _, ok := parsed.Annotations[KeyPath]; !ok {
+			parsed.Annotations[KeyPath] = word
 		}
 	}
 

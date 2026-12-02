@@ -89,7 +89,7 @@ func TestParseBundles_UsingDirectiveAppliesToBareBundle(t *testing.T) {
 		{
 			Name:             "ohmyzsh/ohmyzsh",
 			Kind:             "zsh",
-			Path:             "ohmyzsh/ohmyzsh/foo",
+			Path:             "foo",
 			Line:             2,
 			ExtraAnnotations: map[string]string{},
 		},
@@ -212,4 +212,22 @@ func TestParseBundles_EmptyAndCommentOnly(t *testing.T) {
 	bundles, err := ParseBundles("# only comment\n   \n")
 	Expect(t, NoError(err))
 	Expect(t, Equals(0, len(bundles)))
+}
+
+// A path-style using: resolves each bare word to its own subdirectory.
+func TestParseBundles_PathUsingResolvesWordsToSubdirs(t *testing.T) {
+	for _, tc := range []struct{ input, name, path, kind string }{
+		{"using:~/myplugins\ngit", "~/myplugins/git", "", KindZsh},
+		{"using:~/myplugins/\ngit", "~/myplugins/git", "", KindZsh},
+		{"using:~/myplugins path:zsh\ngit", "~/myplugins/zsh/git", "", KindZsh},
+		{"using:~/myplugins\ngit path:sub", "~/myplugins/git", "sub", KindZsh},
+		{"using:~/myplugins kind:fpath\ngit", "~/myplugins/git", "", KindFpath},
+	} {
+		bundles, err := ParseBundles(tc.input)
+		Expect(t, NoError(err), tc.input)
+		Expect(t, Equals(1, len(bundles)), tc.input)
+		Expect(t, Equals(tc.name, bundles[0].Name), tc.input)
+		Expect(t, Equals(tc.path, bundles[0].Path), tc.input)
+		Expect(t, Equals(tc.kind, bundles[0].Kind), tc.input)
+	}
 }
