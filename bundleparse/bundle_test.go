@@ -304,3 +304,11 @@ func TestParseBundles_AntidoteErrorWording(t *testing.T) {
 		Expect(t, Contains(err.Error(), want), line)
 	}
 }
+
+func TestParseBundles_DeferOptions(t *testing.T) {
+	bundles, err := ParseBundles(`foo/bar kind:defer defer-options:"-t 1"`)
+	Expect(t, NoError(err))
+	Expect(t, Equals("-t 1", bundles[0].DeferOptions))
+	_, extra := bundles[0].ExtraAnnotations[KeyDeferOptions]
+	Expect(t, !extra)
+}

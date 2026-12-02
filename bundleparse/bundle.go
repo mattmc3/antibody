@@ -15,6 +15,7 @@ type Bundle struct {
 	Pin              string
 	Tag              string
 	MinAge           string
+	DeferOptions     string
 	Conditional      string
 	Autoload         string
 	Pre              string
@@ -25,17 +26,18 @@ type Bundle struct {
 }
 
 const (
-	KeyKind        = "kind"
-	KeyBranch      = "branch"
-	KeyPath        = "path"
-	KeyPin         = "pin"
-	KeyTag         = "tag"
-	KeyMinAge      = "min-age"
-	KeyConditional = "conditional"
-	KeyAutoload    = "autoload"
-	KeyPre         = "pre"
-	KeyPost        = "post"
-	KeyFpathRule   = "fpath-rule"
+	KeyKind         = "kind"
+	KeyBranch       = "branch"
+	KeyPath         = "path"
+	KeyPin          = "pin"
+	KeyTag          = "tag"
+	KeyMinAge       = "min-age"
+	KeyDeferOptions = "defer-options"
+	KeyConditional  = "conditional"
+	KeyAutoload     = "autoload"
+	KeyPre          = "pre"
+	KeyPost         = "post"
+	KeyFpathRule    = "fpath-rule"
 
 	KindZsh      = "zsh"
 	KindPath     = "path"
@@ -254,6 +256,9 @@ func bundleFromParsed(parsed ParsedLine) (Bundle, error) {
 		}
 		bundle.Tag = value
 	}
+	if value, ok := parsed.Annotations[KeyDeferOptions]; ok {
+		bundle.DeferOptions = value
+	}
 	if value, ok := parsed.Annotations[KeyMinAge]; ok {
 		if err := validateMinAge(value); err != nil {
 			return Bundle{}, err
@@ -289,7 +294,7 @@ func bundleFromParsed(parsed ParsedLine) (Bundle, error) {
 
 	for key, value := range parsed.Annotations {
 		switch key {
-		case KeyKind, KeyBranch, KeyPath, KeyPin, KeyTag, KeyMinAge, KeyConditional, KeyAutoload, KeyPre, KeyPost, KeyFpathRule:
+		case KeyKind, KeyBranch, KeyPath, KeyPin, KeyTag, KeyMinAge, KeyDeferOptions, KeyConditional, KeyAutoload, KeyPre, KeyPost, KeyFpathRule:
 			continue
 		default:
 			if extras == nil {

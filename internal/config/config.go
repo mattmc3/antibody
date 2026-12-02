@@ -19,7 +19,8 @@ type completionsConfig struct {
 }
 
 type deferConfig struct {
-	Bundle string `toml:"bundle"`
+	Bundle  string `toml:"bundle"`
+	Options string `toml:"options"`
 }
 
 type fpathConfig struct {
@@ -112,6 +113,12 @@ func (c *Config) DeferBundle() string {
 		return "romkatv/zsh-defer"
 	}
 	return c.Defer.Bundle
+}
+
+// DeferOptions returns the default zsh-defer flags for kind:defer bundles,
+// or "" for none.
+func (c *Config) DeferOptions() string {
+	return c.Defer.Options
 }
 
 // FpathRule returns the fpath rule, either "append" (default) or "prepend".

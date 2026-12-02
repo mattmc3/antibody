@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/mattmc3/antibody/bundleparse"
+	"github.com/mattmc3/antibody/internal/config"
 	"github.com/mattmc3/antibody/project"
 )
 
@@ -72,7 +73,11 @@ func bundleFromParsed(parsed bundleparse.Bundle, proj project.Project) (Bundle, 
 	case bundleparse.KindClone:
 		b = cloneBundle{Project: proj}
 	case bundleparse.KindDefer:
-		b = deferBundle{Project: proj}
+		opts := parsed.DeferOptions
+		if opts == "" {
+			opts = config.Get().DeferOptions()
+		}
+		b = deferBundle{Project: proj, Options: opts}
 	default:
 		b = zshBundle{Project: proj}
 	}

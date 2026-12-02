@@ -199,3 +199,10 @@ func writeConfig(t *testing.T, content string) string {
 	Expect(t, NoError(os.WriteFile(path, []byte(content), 0o644)))
 	return path
 }
+
+func TestConfig_DeferOptions(t *testing.T) {
+	Expect(t, Equals("", (&Config{}).DeferOptions()))
+	cfg, err := loadFile(writeConfig(t, "[defer]\noptions = \"-t 1\"\n"))
+	Expect(t, NoError(err))
+	Expect(t, Equals("-t 1", cfg.DeferOptions()))
+}

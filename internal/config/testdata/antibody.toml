@@ -14,6 +14,9 @@
 [defer]
 # bundle is the zsh-defer plugin used for kind:defer bundles.
 bundle = "romkatv/zsh-defer"
+# options are zsh-defer flags for every kind:defer bundle, eg: "-t 1".
+# A defer-options:"<flags>" annotation overrides it per bundle.
+# options = ""
 
 [fpath]
 # rule controls whether fpath entries are appended or prepended.
