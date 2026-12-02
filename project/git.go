@@ -21,6 +21,7 @@ type gitProject struct {
 	Version string
 	Pin     string
 	Tag     string
+	MinAge  string
 	folder  string
 	inner   string
 }
@@ -41,7 +42,7 @@ func NewClonedGit(home, folderName string) Project {
 	}
 }
 
-func newGit(cwd, repo, version, inner, pin, tag string) (Project, error) {
+func newGit(cwd, repo, version, inner, pin, tag, minAge string) (Project, error) {
 	cfg := config.Get()
 	var repoURL string
 	if cfg.GitProtocol() == "ssh" {
@@ -82,6 +83,7 @@ func newGit(cwd, repo, version, inner, pin, tag string) (Project, error) {
 		URL:     repoURL,
 		Pin:     pin,
 		Tag:     tag,
+		MinAge:  minAge,
 		folder:  folder,
 		inner:   inner,
 	}, nil
@@ -138,10 +140,15 @@ func (g gitProject) Download() error {
 		}
 		return g.ensureTag()
 	}
-	if !created {
-		return g.ensureBranch()
+	if created {
+		if err := g.applyMinAge(); err != nil {
+			_ = os.RemoveAll(g.folder)
+			return err
+		}
+	} else if err := g.ensureBranch(); err != nil {
+		return err
 	}
-	return nil
+	return g.recordMinAge()
 }
 
 // ensureBranch moves an existing clone to the requested branch, or to the
@@ -269,6 +276,25 @@ func (g gitProject) Update() error {
 	if err != nil {
 		return err
 	}
+	if days := minAgeDays(gitConfigValue(g.folder, "antibody", "min-age")); days > 0 {
+		err = g.updateMinAge(days)
+	} else {
+		err = g.pull()
+	}
+	if err != nil {
+		return err
+	}
+	rev, err := commit(g.folder)
+	if err != nil {
+		return err
+	}
+	if rev != oldRev {
+		log.Println("updated:", g.URL, oldRev, "->", rev)
+	}
+	return nil
+}
+
+func (g gitProject) pull() error {
 	// #nosec
 	args := []string{
 		"pull",
@@ -280,17 +306,9 @@ func (g gitProject) Update() error {
 	}
 	cmd := exec.Command("git", args...)
 	cmd.Env = gitCmdEnv
-
 	cmd.Dir = g.folder
 	if bts, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("git update failed: %w: %s", err, strings.TrimSpace(string(bts)))
-	}
-	rev, err := commit(g.folder)
-	if err != nil {
-		return err
-	}
-	if rev != oldRev {
-		log.Println("updated:", g.URL, oldRev, "->", rev)
 	}
 	return nil
 }
@@ -331,7 +349,7 @@ func (g gitProject) ensurePinned() error {
 		// A remote only answers full IDs, so an abbreviation resolves
 		// against fetched history: commits only, no file contents.
 		args = []string{"fetch", "--quiet", "--filter=tree:0"}
-		if _, err := os.Stat(filepath.Join(g.folder, ".git", "shallow")); err == nil {
+		if isShallow(g.folder) {
 			args = append(args, "--unshallow")
 		}
 		args = append(args, "origin")

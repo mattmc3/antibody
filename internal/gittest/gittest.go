@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Repo is a local git repository rooted at Dir. All helper methods fail
@@ -71,6 +72,16 @@ func (r *Repo) Commit(message string) string {
 	return r.HEAD()
 }
 
+// CommitAt commits with author and committer dates set to when, returning
+// the new HEAD SHA. Useful for testing date-based commit selection.
+func (r *Repo) CommitAt(message string, when time.Time) string {
+	r.t.Helper()
+	date := when.Format(time.RFC3339)
+	r.gitEnv([]string{"GIT_AUTHOR_DATE=" + date, "GIT_COMMITTER_DATE=" + date}, "add", "--all")
+	r.gitEnv([]string{"GIT_AUTHOR_DATE=" + date, "GIT_COMMITTER_DATE=" + date}, "commit", "-m", message)
+	return r.HEAD()
+}
+
 // Branch creates a branch at HEAD and checks it out.
 func (r *Repo) Branch(name string) {
 	r.t.Helper()
@@ -112,8 +123,13 @@ func (r *Repo) HEAD() string {
 
 func (r *Repo) git(args ...string) string {
 	r.t.Helper()
+	return r.gitEnv(nil, args...)
+}
+
+func (r *Repo) gitEnv(env []string, args ...string) string {
+	r.t.Helper()
 	cmd := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0"), env...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		r.t.Fatalf("gittest: git %s: %v: %s", strings.Join(args, " "), err, out)

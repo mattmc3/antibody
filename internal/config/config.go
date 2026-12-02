@@ -10,6 +10,10 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
+type bundleConfig struct {
+	MinAge int `toml:"min-age"`
+}
+
 type completionsConfig struct {
 	Dir string `toml:"dir"`
 }
@@ -33,6 +37,7 @@ type homeConfig struct {
 
 // Config holds the antibody configuration.
 type Config struct {
+	Bundle      bundleConfig      `toml:"bundle"`
 	Completions completionsConfig `toml:"completions"`
 	Defer       deferConfig       `toml:"defer"`
 	Fpath       fpathConfig       `toml:"fpath"`
@@ -73,6 +78,9 @@ func loadFile(path string) (*Config, error) {
 	if _, err := toml.DecodeFile(path, cfg); err != nil {
 		return nil, fmt.Errorf("antibody: failed to parse config %s: %w", path, err)
 	}
+	if cfg.Bundle.MinAge < 0 {
+		return nil, fmt.Errorf("antibody: config %s: min-age requires a whole number of days, got %d", path, cfg.Bundle.MinAge)
+	}
 	return cfg, nil
 }
 
@@ -90,6 +98,11 @@ func Get() *Config {
 // or "" when not configured.
 func (c *Config) Compdir() string {
 	return expandTilde(c.Completions.Dir)
+}
+
+// BundleMinAge returns the default min-age in days; 0 means no delay.
+func (c *Config) BundleMinAge() int {
+	return c.Bundle.MinAge
 }
 
 // DeferBundle returns the bundle spec for the zsh-defer tool,

@@ -14,6 +14,7 @@ type Bundle struct {
 	Path             string
 	Pin              string
 	Tag              string
+	MinAge           string
 	Conditional      string
 	Autoload         string
 	Pre              string
@@ -29,6 +30,7 @@ const (
 	KeyPath        = "path"
 	KeyPin         = "pin"
 	KeyTag         = "tag"
+	KeyMinAge      = "min-age"
 	KeyConditional = "conditional"
 	KeyAutoload    = "autoload"
 	KeyPre         = "pre"
@@ -245,6 +247,12 @@ func bundleFromParsed(parsed ParsedLine) (Bundle, error) {
 		}
 		bundle.Tag = value
 	}
+	if value, ok := parsed.Annotations[KeyMinAge]; ok {
+		if err := validateMinAge(value); err != nil {
+			return Bundle{}, err
+		}
+		bundle.MinAge = value
+	}
 	// tag: picks the commit itself, so pin: or branch: alongside it conflicts.
 	if bundle.Tag != "" {
 		for _, other := range [][2]string{{KeyPin, bundle.Pin}, {KeyBranch, bundle.Branch}} {
@@ -274,7 +282,7 @@ func bundleFromParsed(parsed ParsedLine) (Bundle, error) {
 
 	for key, value := range parsed.Annotations {
 		switch key {
-		case KeyKind, KeyBranch, KeyPath, KeyPin, KeyTag, KeyConditional, KeyAutoload, KeyPre, KeyPost, KeyFpathRule:
+		case KeyKind, KeyBranch, KeyPath, KeyPin, KeyTag, KeyMinAge, KeyConditional, KeyAutoload, KeyPre, KeyPost, KeyFpathRule:
 			continue
 		default:
 			if extras == nil {
@@ -314,6 +322,11 @@ func validateAnnotations(name string, annotations map[string]string) error {
 			return err
 		}
 	}
+	if value, ok := annotations[KeyMinAge]; ok {
+		if err := validateMinAge(value); err != nil {
+			return err
+		}
+	}
 	if value, ok := annotations[KeyFpathRule]; ok {
 		return validateFpathRule(value)
 	}
@@ -337,6 +350,16 @@ func ValidatePin(name, pin string) error {
 	}
 	if !pinSHAPattern.MatchString(pin) {
 		return fmt.Errorf("pin requires a commit SHA of 7 to 64 hex characters, got %q", pin)
+	}
+	return nil
+}
+
+// validateMinAge takes a whole number of days; empty means the default.
+func validateMinAge(value string) error {
+	for _, c := range value {
+		if c < '0' || c > '9' {
+			return fmt.Errorf("min-age requires a whole number of days, got '%s'", value)
+		}
 	}
 	return nil
 }

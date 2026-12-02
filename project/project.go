@@ -34,7 +34,7 @@ func NewFromParsed(home string, parsed bundleparse.Bundle) (Project, error) {
 	if IsLocal(parsed.Name) {
 		return NewLocal(parsed.Name)
 	}
-	return newGit(home, parsed.Name, parsed.Branch, parsed.Path, parsed.Pin, parsed.Tag)
+	return newGit(home, parsed.Name, parsed.Branch, parsed.Path, parsed.Pin, parsed.Tag, parsed.MinAge)
 }
 
 // CloneRoot returns the top-level clone directory for the given bundle line.

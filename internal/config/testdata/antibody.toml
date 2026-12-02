@@ -1,5 +1,11 @@
 # ~/.config/antibody/antibody.toml
 
+[bundle]
+# min-age keeps every bundle this many days behind upstream, so a bad push
+# has time to be noticed. 0 (default) means no delay. A min-age:<days>
+# annotation overrides it per bundle; pinned and tag: bundles ignore it.
+# min-age = 7
+
 [completions]
 # dir overrides where the _antibody completion file is written.
 # Default: ${ZDOTDIR:-${XDG_CONFIG_HOME:-~/.config}}/completions

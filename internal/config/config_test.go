@@ -179,3 +179,23 @@ func TestConfig_HomeDir_Default(t *testing.T) {
 	Expect(t, NoError(err))
 	Expect(t, strings.HasSuffix(dir, "antibody"), "got: %s", dir)
 }
+
+func TestConfig_BundleMinAge(t *testing.T) {
+	Expect(t, Equals(0, (&Config{}).BundleMinAge()))
+	cfg, err := loadFile(writeConfig(t, "[bundle]\nmin-age = 7\n"))
+	Expect(t, NoError(err))
+	Expect(t, Equals(7, cfg.BundleMinAge()))
+}
+
+func TestLoadFile_NegativeMinAge(t *testing.T) {
+	_, err := loadFile(writeConfig(t, "[bundle]\nmin-age = -1\n"))
+	Expect(t, AnError(err))
+	Expect(t, Contains(err.Error(), "min-age requires a whole number of days"))
+}
+
+func writeConfig(t *testing.T, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "antibody.toml")
+	Expect(t, NoError(os.WriteFile(path, []byte(content), 0o644)))
+	return path
+}
